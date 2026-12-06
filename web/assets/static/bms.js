@@ -82,6 +82,13 @@
       var single = { 96: "ambient_warn", 97: "power_warn", 98: "charge_current_warn", 99: "user_input_warn" };
       for (var sb = 96; sb <= 99; sb++) { if (abit(a, sb)) { out.alarms.push(A(single[sb])); } }
       for (var by = 0; by < 6; by++) { for (var bi = 0; bi < 8; bi++) { if (by === 5 && bi > 6) { continue; } if (abit(a, 100 + by * 8 + bi)) { out.alarms.push(A("ext") + " B" + by + "." + bi); } } }
+    } else if (BMS_TYPE === "Growatt-Vektor") {
+      // Growatt 0x0022: биты 0..13 — warning. Подписи переиспользуют bms.alarm.*.
+      var gw = ["cell_high_warn", "cell_low_warn", "overvoltage", "undervoltage",
+                "overcurrent", "charge_current_warn", "battery_overtemp", "temp_low_warn",
+                "battery_overtemp", "temp_low_warn", "power_overtemp", "ambient_warn",
+                "temp_low_warn", "system_low_voltage"];
+      for (var gb = 0; gb < gw.length; gb++) { if (abit(a, gb)) { out.alarms.push(A(gw[gb])); } }
     }
     return out;
   }

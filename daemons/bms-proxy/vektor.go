@@ -150,8 +150,10 @@ func vektorStatusRegisters(s vektorSnapshot) [vektorStatusCount]uint16 {
 	var r [vektorStatusCount]uint16
 	r[0] = uint16(s.SocPct)
 	r[1] = uint16((s.PackAvgMv + 5) / 10) // 10 мВ
-	r[2] = uint16(int16(s.Current))       // signed 10 мА
-	r[3] = uint16(int16(s.TempC))         // signed °C
+	// Контракт: разряд +, заряд −. Реальная Growatt-BMS: заряд +. Чтобы
+	// инвертор видел то же, что BMS, на выходе инвертируем (docs/bms-proxy.md §5.1).
+	r[2] = uint16(int16(-s.Current)) // signed 10 мА
+	r[3] = uint16(int16(s.TempC))    // signed °C
 	r[4] = uint16(s.MaxCurrent)
 	r[5] = uint16(s.Remaining10mAh)
 	r[6] = uint16(s.Cap10mAh)
@@ -250,8 +252,16 @@ func warningsFor(at activeTelemetry) uint16 {
 		return antWarnings(&at.Tel)
 	case 2: // EnBMS
 		return enbmsWarnings(&at.Tel)
+	case 3: // Growatt-Vektor: биты уже в раскладке Growatt
+		return growattWarnings(&at.Tel)
 	}
 	return 0
+}
+
+// growattWarnings — warning-биты 0..13 из alarm[0..1] (TypeID=3).
+// Биты 14..15 (тип АКБ) не пробрасываем: тип выставляет эвристика прокси.
+func growattWarnings(t *bmscontract.Telemetry) uint16 {
+	return (uint16(t.Alarm[0]) | uint16(t.Alarm[1])<<8) & 0x3FFF
 }
 
 func antWarnings(t *bmscontract.Telemetry) uint16 {

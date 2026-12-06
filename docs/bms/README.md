@@ -58,7 +58,8 @@
 
 - **Скорости COM:** только **19200** и **9600** (перебор — на уровне типа).
 - **Идентификатор:** ID = BASE. AntBMS-DSP — серийника нет (BASE по ёмкости);
-  EnBMS RS485 — серийник есть (BASE = SN). Суффикса `-NNNNN` и реестра нет;
+  EnBMS RS485 — серийник есть (BASE = SN); Growatt-Vektor — SN из Bar Code,
+  иначе по порту (by-path). Суффикса `-NNNNN` и реестра нет;
   уникальность BASE не гарантируется (несколько BMS с одинаковым BASE дают один
   ряд в tsdb — принятый риск, `docs/bms-reader-arch.md` §9).
 - **Общий контракт:** бинарный, фиксированной длины, макс. 16 ячеек —
@@ -70,3 +71,4 @@
 |---|---|---|---|---|
 | AntBMS-DSP | [`antbms-dsp.md`](antbms-dsp.md) | пассивный | ANT live-кадр 140 Б | 19200 (фикс.) |
 | EnBMS RS485 | [`enbms-rs485.md`](enbms-rs485.md) | активный | PACE ASCII (0x42/0x44/0x51) | 19200 8N1 |
+| Growatt-Vektor | [`growatt-vektor.md`](growatt-vektor.md) | активный | Modbus RTU (0x15/0x71, Bar Code) | 9600/19200 8N1 |

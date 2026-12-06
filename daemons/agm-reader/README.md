@@ -104,8 +104,8 @@ rsyslog).
 
 ```sh
 sudo modprobe vhci-hcd
-usbip list -r 192.168.13.60
-usbip attach -r 192.168.13.60 -b 1-1.3.2
+usbip list -r 192.168.13.68
+usbip attach -r 192.168.13.68 -b 1-1.3.2
 usbip port
 usbip detach -p <port>
 ```

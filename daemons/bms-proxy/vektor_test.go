@@ -153,7 +153,7 @@ func TestVektorStatusRegisters(t *testing.T) {
 	want := [vektorStatusCount]uint16{
 		55,    // SOC (50.0+60.0)/2 = 55%
 		1300,  // PAvg 13000 мВ / 10
-		3000,  // ток 1000+2000 (0.01 А)
+		62536, // ток: контракт +3000 (разряд) → Growatt −3000 (signed)
 		31,    // max 30.5 °C → 31
 		32700, // лимит 327 А
 		20000, // RM 200000 мА·ч / 10
@@ -297,5 +297,28 @@ func TestVektorSnapshotEmpty(t *testing.T) {
 	bad.CellCount = 1 // ячейка 0 мВ
 	if _, ok := buildVektorSnapshot([]activeTelemetry{{TypeID: 2, Tel: bad}}); ok {
 		t.Fatal("BMS с нулевой ячейкой не должна учитываться")
+	}
+}
+
+func TestVektorCurrentSignInverted(t *testing.T) {
+	// Контракт: заряд −140 (10 мА). На выходе Growatt должно быть +140.
+	r := vektorStatusRegisters(vektorSnapshot{Current: -140})
+	if got := int16(r[2]); got != 140 {
+		t.Fatalf("0x0017 при заряде = %d, ожидалось +140", got)
+	}
+	// Контракт: разряд +140 → на выходе −140.
+	r = vektorStatusRegisters(vektorSnapshot{Current: 140})
+	if got := int16(r[2]); got != -140 {
+		t.Fatalf("0x0017 при разряде = %d, ожидалось -140", got)
+	}
+}
+
+func TestWarningsGrowatt(t *testing.T) {
+	var tel bmscontract.Telemetry
+	tel.Alarm[0] = 0x25 // биты 0,2,5
+	tel.Alarm[1] = 0xC0 // биты 14,15 (тип АКБ) — должны маскироваться
+	w := warningsFor(activeTelemetry{TypeID: 3, Tel: tel})
+	if w != 0x0025 {
+		t.Fatalf("warning = 0x%04X, ожидалось 0x0025", w)
 	}
 }

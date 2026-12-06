@@ -20,6 +20,8 @@ func bmsTypeLabel(typeID int, tr map[string]string) string {
 		return pickLabel(tr, "bms.type.ant", "ANT BMS")
 	case 2:
 		return pickLabel(tr, "bms.type.en", "EnBMS (RS485)")
+	case 3:
+		return pickLabel(tr, "bms.type.growatt", "Growatt (Vektor)")
 	default:
 		return "BMS"
 	}
@@ -166,6 +168,10 @@ func buildBmsTile(tr map[string]string, b BmsInfo, tel bmscontract.Telemetry) ma
 		}
 	case 2: // EnBMS: защиты/предупреждения Ext_Bit Byte0..5 (alarm-биты 100..146)
 		if alarmAny(&tel, 100, 47) {
+			tile.BmsFault = true
+		}
+	case 3: // Growatt-Vektor: warning-биты 0x0022 (alarm-биты 0..13)
+		if alarmAny(&tel, 0, 14) {
 			tile.BmsFault = true
 		}
 	}

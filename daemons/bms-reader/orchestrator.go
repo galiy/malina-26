@@ -285,11 +285,21 @@ func busyRdevs() map[uint64]bool {
 // allCandidates — полный диапазон адресов типа: обход новой шины.
 func allCandidates(bt bmsType) []int {
 	max := bt.MaxAddr()
-	out := make([]int, 0, max+1)
-	for a := 0; a <= max; a++ {
+	min := minAddrFor(bt)
+	out := make([]int, 0, max-min+1)
+	for a := min; a <= max; a++ {
 		out = append(out, a)
 	}
 	return out
+}
+
+// minAddrFor — младший адрес типа (0 по умолчанию). Нужен Growatt: у него
+// всегда адрес 1, и адрес 0 не должен попадать ни в новый скан, ни в рескан.
+func minAddrFor(bt bmsType) int {
+	if x, ok := bt.(interface{ MinAddr() int }); ok {
+		return x.MinAddr()
+	}
+	return 0
 }
 
 func (o *orchestrator) scan() {
@@ -418,7 +428,7 @@ func (o *orchestrator) probeSync(j probeJob) probeOutcome {
 				tr.Close()
 				return out
 			}
-			matched, slots, notMine := o.probeAll(tr)
+			matched, slots, notMine := o.probeAll(tr, baud)
 			if matched != nil {
 				out.kind = probeFound
 				out.matched = matched
@@ -444,7 +454,7 @@ func (o *orchestrator) probeSync(j probeJob) probeOutcome {
 		tr.Close()
 		return out
 	}
-	matched, slots, notMine := o.probeAll(tr)
+	matched, slots, notMine := o.probeAll(tr, 0)
 	if matched != nil {
 		out.kind = probeFound
 		out.matched = matched
@@ -514,11 +524,17 @@ func (o *orchestrator) applyProbe(out probeOutcome) {
 	}
 }
 
-func (o *orchestrator) probeAll(tr Transport) (bmsType, []probeSlot, bool) {
+// probeAll перебирает типы на открытом источнике. baud — скорость serial
+// (0 для TCP): тип вызывается только на своих скоростях (Speeds), иначе на
+// 9600 мы бы зря гоняли AntBMS/EnBMS, а на 19200 — лишние пробы.
+func (o *orchestrator) probeAll(tr Transport, baud int) (bmsType, []probeSlot, bool) {
 	sawNotMine := false
 	for _, bt := range bmsTypesOrder {
 		if o.stopped() {
 			return nil, nil, false
+		}
+		if !typeSupportsBaud(bt, baud) {
+			continue
 		}
 		res, err := bt.Probe(tr, allCandidates(bt))
 		if err != nil {
@@ -532,6 +548,19 @@ func (o *orchestrator) probeAll(tr Transport) (bmsType, []probeSlot, bool) {
 		}
 	}
 	return nil, nil, sawNotMine
+}
+
+// typeSupportsBaud — тип умеет эту скорость (baud<=0 — TCP, без ограничений).
+func typeSupportsBaud(bt bmsType, baud int) bool {
+	if baud <= 0 {
+		return true
+	}
+	for _, s := range bt.Speeds() {
+		if s == baud {
+			return true
+		}
+	}
+	return false
 }
 
 // addSource создаёт состояние шины и (при необходимости) пулер-поток; слоты
@@ -860,7 +889,7 @@ func (o *orchestrator) probeCandidates(st *srcState) []int {
 		}
 	}
 	var out []int
-	for a := 0; a <= max; a++ {
+	for a := minAddrFor(st.bt); a <= max; a++ {
 		if !occ[a] {
 			out = append(out, a)
 		}

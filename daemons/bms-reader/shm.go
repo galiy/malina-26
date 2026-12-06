@@ -40,7 +40,7 @@ type listRecord struct {
 	ID       string
 	Base     string
 	Source   string
-	TypeID   uint8 // 1=AntBMS-DSP, 2=EnBMS-RS485 (внутренний код типа)
+	TypeID   uint8 // 1=AntBMS-DSP, 2=EnBMS-RS485, 3=Growatt-Vektor (внутренний код типа)
 	State    uint8 // 0=lost, 1=ok
 	Framing  uint8 // 0=native, 1=m-rtu, 2=m-tcp
 	Gen      uint64

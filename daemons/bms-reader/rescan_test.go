@@ -466,3 +466,25 @@ func TestHoleProbeDoesNotBlockOtherBus(t *testing.T) {
 	close(release)
 	<-done
 }
+
+// TestProbeCandidatesGrowatt — у Growatt адрес 0 не кандидат: диапазон 1..1.
+func TestProbeCandidatesGrowatt(t *testing.T) {
+	o, _ := newTestOrch(t)
+	st := &srcState{bt: growattBMS{}}
+	st.devs = append(st.devs, &device{addr: 1, st: st})
+	if got := o.probeCandidates(st); got != nil {
+		t.Fatalf("для занятого addr=1 кандидатов быть не должно: %v", got)
+	}
+}
+
+// TestSlotTypeGrowatt — слот получает TypeID=3.
+func TestSlotTypeGrowatt(t *testing.T) {
+	o, _ := newTestOrch(t)
+	st := &srcState{src: &source{desc: "serial:/dev/ttyUSBG", tr: &fakeTransport{}}, bt: growattBMS{}}
+	if !o.addSlot(st, probeSlot{Addr: 1, Base: "Growatt-usb-x"}) {
+		t.Fatal("слот Growatt не добавлен")
+	}
+	if d := o.devBySlot[0]; d == nil || d.st.bt.TypeID() != typeGrowatt {
+		t.Fatalf("слот 0: %+v", o.devBySlot[0])
+	}
+}

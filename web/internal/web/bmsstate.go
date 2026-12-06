@@ -46,7 +46,7 @@ type BmsInfo struct {
 	Base     string `json:"base"`      // нормализованный BASE (= ID)
 	Source   string `json:"source"`    // дескриптор источника
 	TypeID   int    `json:"type_id"`   // внутренний код типа
-	TypeName string `json:"bms_type"`  // имя типа (AntBMS-DSP / EnBMS-RS485)
+	TypeName string `json:"bms_type"`  // имя типа (AntBMS-DSP / EnBMS-RS485 / Growatt-Vektor)
 	Framing  int    `json:"framing"`   // 0 native, 1 m-rtu, 2 m-tcp
 	State    int    `json:"state"`     // 0 lost, 1 ok
 	LastSeen int64  `json:"last_seen"` // unix
@@ -72,6 +72,8 @@ func bmsTypeName(code int) string {
 		return "AntBMS-DSP"
 	case 2:
 		return "EnBMS-RS485"
+	case 3:
+		return "Growatt-Vektor"
 	default:
 		return "unknown"
 	}

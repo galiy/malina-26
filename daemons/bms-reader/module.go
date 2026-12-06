@@ -6,8 +6,9 @@ import (
 
 // Внутренние коды типов BMS.
 const (
-	typeAntBMS uint8 = 1
-	typeEnBMS  uint8 = 2
+	typeAntBMS  uint8 = 1
+	typeEnBMS   uint8 = 2
+	typeGrowatt uint8 = 3
 )
 
 // probeKind — результат пробы одного типа (arch §19).
@@ -54,7 +55,10 @@ type bmsType interface {
 }
 
 // bmsTypesOrder — порядок вызова probe-функций (arch §19).
+// Growatt первым: он поддерживает обе скорости (9600/19200); на 19200
+// пробуется до AntBMS/EnBMS.
 var bmsTypesOrder = []bmsType{
+	growattBMS{},
 	antBMS{},
 	enBMS{},
 }

@@ -5,7 +5,8 @@
 
 - Архитектура (заморожена): `docs/bms-reader-arch.md`.
 - Контракт/циклы: `docs/bms-reader.md` (§1 — контракт, §2 — probe, §3 — пулер).
-- Типы: `docs/bms/README.md`, `docs/bms/<TYPE>.md`.
+- Типы: `docs/bms/README.md`, `docs/bms/<TYPE>.md`
+  (`growatt-vektor.md` — Growatt/Vektor).
 - План: `docs/bms-reader-plan.md`.
 - ID = BASE (без `-NNNNN` и без реестра); несколько BMS могут иметь одинаковый ID —
   это принятый риск, уникальность BASE обеспечивает пользователь.
@@ -22,6 +23,7 @@
 | `module.go` | интерфейс типа BMS (`Probe`/`Poll`/`Speeds`) |
 | `antbms.go` | тип AntBMS-DSP (пассив, 19200, кадр 140 Б) |
 | `enbms.go`, `pace.go` | тип EnBMS RS485 (PACE ASCII, ADR 0..15, SN `0xA4`) |
+| `growatt.go` | тип Growatt-Vektor (Modbus RTU, 0x15×16 + 0x71×16, SN Bar Code) |
 | `orchestrator.go` | пул источников, backoff/баны, рескан, пулеры |
 | `base.go` | нормализация BASE/ID (ID = BASE, без суффикса) |
 | `publish.go` | shm 107 Б + raw (`tscontract`/`stat`) |

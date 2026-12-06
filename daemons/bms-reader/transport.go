@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/galiy/malina-26/daemons/lib/transport"
@@ -102,6 +104,45 @@ func (t *serialTransport) Read(p []byte) (int, error) {
 func (t *serialTransport) Write(p []byte) error { return t.p.WriteAll(p) }
 func (t *serialTransport) Close() error         { t.p.Close(); return nil }
 
+// DrainInput — сброс входа для активных Modbus-типов (Growatt). Отдельный
+// метод, чтобы не менять семантику AntBMS: он по-прежнему использует Flush.
+func (t *serialTransport) DrainInput() { t.Flush() }
+
+// SourceName — стабильное имя источника для BASE (docs/bms/growatt-vektor.md).
+// Для serial — компактная часть by-path (устойчива к пересчёту ttyUSB0/1),
+// иначе basename порта. Пусто, если транспорт не умеет путь (тесты).
+func (t *serialTransport) SourceName() string {
+	if p, ok := t.p.(interface{ Path() string }); ok {
+		return serialSourceName(p.Path())
+	}
+	return ""
+}
+
+// serialSourceName возвращает by-path без префикса pci-...-usb-.
+// Пример: pci-0000:09:00.3-usb-0:1.4.4.3:1.0-port0 → 0:1.4.4.3:1.0-port0.
+func serialSourceName(path string) string {
+	real, err := filepath.EvalSymlinks(path)
+	if err == nil {
+		links, _ := filepath.Glob("/dev/serial/by-path/*")
+		for _, l := range links {
+			tgt, err := filepath.EvalSymlinks(l)
+			if err != nil || tgt != real {
+				continue
+			}
+			return compactByPath(filepath.Base(l))
+		}
+	}
+	return filepath.Base(path)
+}
+
+// compactByPath убирает префикс pci-...-usb- у by-path (для BASE).
+func compactByPath(b string) string {
+	if i := strings.Index(b, "-usb-"); i >= 0 {
+		return b[i+len("-usb-"):]
+	}
+	return b
+}
+
 // Flush сбрасывает входной буфер порта. Для пассивного потока AntBMS
 // применяется перед опросом: накопленный FIFO (до 640 КиБ) отбрасывается,
 // публикуется свежий кадр, а не голова очереди.
@@ -114,26 +155,46 @@ func (t *serialTransport) Flush() {
 // --- TCP ---
 
 type tcpTransport struct {
-	c  net.Conn
-	to time.Duration
+	c    net.Conn
+	to   time.Duration
+	name string
 }
 
 // DefaultTimeout — для TCP скорость неизвестна, оставляем 500 мс.
 func (t *tcpTransport) DefaultTimeout() time.Duration { return 500 * time.Millisecond }
+
+// SourceName — host:port для BASE (docs/bms/growatt-vektor.md).
+func (t *tcpTransport) SourceName() string { return t.name }
 
 func openTCP(host string, port int) (Transport, error) {
 	if host == "" || port <= 0 {
 		return nil, fmt.Errorf("bms: неверный адрес %s:%d", host, port)
 	}
 	// arch §10: одна попытка с небольшим таймаутом (500 мс — SYN на нагруженном Wi-Fi).
-	c, err := net.DialTimeout("tcp", net.JoinHostPort(host, fmt.Sprint(port)), 500*time.Millisecond)
+	name := net.JoinHostPort(host, fmt.Sprint(port))
+	c, err := net.DialTimeout("tcp", name, 500*time.Millisecond)
 	if err != nil {
 		return nil, err
 	}
-	return &tcpTransport{c: c, to: 500 * time.Millisecond}, nil
+	return &tcpTransport{c: c, to: 500 * time.Millisecond, name: name}, nil
 }
 
 func (t *tcpTransport) SetReadTimeout(d time.Duration) { t.to = d }
+
+// DrainInput дренирует уже принятые байты сокета коротким дедлайном. Нужен
+// growattReadBlock: запоздавший ответ не должен стать ответом следующего
+// запроса. Отдельное имя (не Flush), чтобы не включать дренаж у AntBMS на TCP.
+func (t *tcpTransport) DrainInput() {
+	_ = t.c.SetReadDeadline(time.Now().Add(time.Millisecond))
+	var buf [256]byte
+	for {
+		n, err := t.c.Read(buf[:])
+		if n <= 0 || err != nil {
+			break
+		}
+	}
+	_ = t.c.SetReadDeadline(time.Time{})
+}
 
 func (t *tcpTransport) Read(p []byte) (int, error) {
 	_ = t.c.SetReadDeadline(time.Now().Add(t.to))
