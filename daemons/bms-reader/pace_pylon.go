@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/galiy/malina-26/daemons/lib/bmscontract"
@@ -44,13 +45,9 @@ func (pacePYLONBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 		}
 		return probeResult{Kind: probeFound, Slots: []probeSlot{{Addr: adr, Base: pylonBase(t, adr)}}}, nil
 	}
-	f, err := paceReq(t, 0x20, 0x12, 0x60, nil, 200*time.Millisecond)
-	if err != nil || f.RTN != 0 || len(f.Info) < 33 {
+	count := pylonHostCount(t)
+	if count == 0 {
 		return probeResult{Kind: probeNoAnswer}, nil
-	}
-	count := int(f.Info[32])
-	if count < 1 || count > 14 {
-		return probeResult{Kind: probeNotMine}, nil
 	}
 	sn := pylonMasterSN(t)
 	slots := make([]probeSlot, 0, count)
@@ -73,6 +70,20 @@ func (pacePYLONBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 		return probeResult{Kind: probeNotMine}, nil
 	}
 	return probeResult{Kind: probeFound, Slots: slots}, nil
+}
+
+// pylonHostCount — проверка PYLON-маркера: 0x60 на хост 0x12.
+// Возвращает 0, если это не PYLON/нет ответа.
+func pylonHostCount(t Transport) int {
+	f, err := paceReq(t, 0x20, 0x12, 0x60, nil, 200*time.Millisecond)
+	if err != nil || f.RTN != 0 || len(f.Info) < 33 {
+		return 0
+	}
+	n := int(f.Info[32])
+	if n < 1 || n > 14 {
+		return 0
+	}
+	return n
 }
 
 // pylonMasterSN — 0x93 возвращает SN мастера для всех пакетов.
@@ -111,6 +122,9 @@ func (pacePYLONBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error) {
 	if err != nil {
 		return zero, err
 	}
+	if r.RatedMAh == 0 { // design в 0x42 нет — берём системный SOH из 0x61
+		r.SohDP = pylonCachedSOH(t, addr)
+	}
 	if pacePackGap > 0 {
 		time.Sleep(pacePackGap)
 	}
@@ -124,6 +138,46 @@ func (pacePYLONBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error) {
 		time.Sleep(pacePackGap) // пауза между батареями PYLON
 	}
 	return r, nil
+}
+
+const pylonSohTTL = time.Hour
+
+type pylonSohEntry struct {
+	dp      uint16
+	expires time.Time
+}
+
+var (
+	pylonSohMu    sync.Mutex
+	pylonSohCache = map[string]pylonSohEntry{}
+)
+
+// pylonCachedSOH — системный SOH из 0x61, кэш на час на каждую BMS.
+// В Probe не вызывается.
+func pylonCachedSOH(t Transport, adr int) uint16 {
+	key := fmt.Sprintf("%s#%d", sourceName(t), adr)
+	now := time.Now()
+	pylonSohMu.Lock()
+	e, ok := pylonSohCache[key]
+	pylonSohMu.Unlock()
+	if ok && now.Before(e.expires) {
+		return e.dp
+	}
+	dp := pylonReadSystemSOH(t)
+	pylonSohMu.Lock()
+	pylonSohCache[key] = pylonSohEntry{dp: dp, expires: now.Add(pylonSohTTL)}
+	pylonSohMu.Unlock()
+	return dp
+}
+
+func pylonReadSystemSOH(t Transport) uint16 {
+	f, err := paceReq(t, 0x20, 0x12, 0x61, nil, defTimeout(t))
+	if err != nil || f.RTN != 0 || len(f.Info) < 11 {
+		return 0
+	}
+	// 0x61: V(2), I(2), SOC(1), cycles avg(2), cycles max(2),
+	// SOH avg(1), SOH min(1).
+	return uint16(f.Info[9]) * 10
 }
 
 // parsePylonPack42 — per-pack PYLON: ток 0.1 А, напряжение 0.001 В.
@@ -163,7 +217,7 @@ func parsePylonPack42(p []byte) (bmscontract.Telemetry, error) {
 		r.TempsDC[i] = int16(u16be(p, o)) - 2731
 		o += 2
 	}
-	if o+13 > len(p) {
+	if o+11 > len(p) { // current, voltage, remain, custom, full, cycles
 		return r, fmt.Errorf("pylon 0x42: нет телеметрии")
 	}
 	r.CurrentDA = -int32(int16(u16be(p, o))) * 10 // 0.1 А → 0.01 А
@@ -183,14 +237,18 @@ func parsePylonPack42(p []byte) (bmscontract.Telemetry, error) {
 	o += 2
 	cyc := u16be(p, o)
 	o += 2
-	design := u16be(p, o)
+	// Реальный PYLON 0x42 — 57 байт без design; в части прошивок design
+	// может присутствовать двумя байтами. Не требуем его.
+	design := uint16(0)
+	if o+2 <= len(p) {
+		design = u16be(p, o)
+	}
 	r.Cycles = cyc
 	r.RemainingMAh = uint32(rem) * 10
 	r.CapMAh = uint32(full) * 10
-	if design == 0 || design < full {
-		design = full
+	if design > 0 {
+		r.RatedMAh = uint32(design) * 10
 	}
-	r.RatedMAh = uint32(design) * 10
 	if full > 0 {
 		r.SocDP = clampU16(uint32(rem)*1000/uint32(full), 0, 1000)
 		if design > 0 {

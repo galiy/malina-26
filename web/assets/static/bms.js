@@ -195,6 +195,10 @@
   }
   function renderMos(d) {
     var el = document.getElementById("bmsMosWrap"); if (!el) { return; }
+    // Growatt/Vektor не отдаёт состояние MOS/балансира — не показываем
+    // ложные «ВЫКЛ».
+    if (BMS_TYPE === "Growatt-Vektor") { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false;
     function on(b) { return (d.flags & (1 << b)) ? "on" : ""; }
     var bals = [];
     if (d.balance_mask) { for (var i = 0; i < d.cell_count && i < 32; i++) { if ((d.balance_mask >>> i) & 1) { bals.push(i + 1); } } }

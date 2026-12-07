@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"testing"
 	"time"
 )
@@ -10,6 +11,7 @@ type scriptTransport struct {
 	i    int
 	wb   []byte
 	to   time.Duration
+	baud int
 }
 
 func (s *scriptTransport) Read(p []byte) (int, error) {
@@ -24,6 +26,7 @@ func (s *scriptTransport) Write(p []byte) error           { s.wb = append(s.wb, 
 func (s *scriptTransport) SetReadTimeout(d time.Duration) { s.to = d }
 func (s *scriptTransport) Close() error                   { return nil }
 func (s *scriptTransport) SourceName() string             { return "test" }
+func (s *scriptTransport) Baud() int                      { return s.baud }
 
 func pace42Info() []byte {
 	return []byte{
@@ -208,5 +211,66 @@ func TestPaceRS485ABRejectsWithoutMaster(t *testing.T) {
 	res, err := paceRS485ABBMS{}.Probe(tr, []int{1, 2})
 	if err != nil || res.Kind != probeNotMine {
 		t.Fatalf("AB без 0x90: %+v %v", res, err)
+	}
+}
+
+func pylonNoDesignInfo() []byte {
+	info := make([]byte, 57)
+	info[0], info[1], info[2] = 0, 2, 16
+	o := 3
+	for i := 0; i < 16; i++ {
+		info[o], info[o+1] = 0x0C, 0xAB
+		o += 2
+	}
+	info[o] = 5
+	o++
+	for i := 0; i < 5; i++ {
+		info[o], info[o+1] = 0x0B, 0x8E
+		o += 2
+	}
+	// current, voltage, remain, custom, full, cycles; design отсутствует
+	copy(info[o:], []byte{0xFF, 0xF9, 0xCA, 0xB9, 0x2E, 0x88, 0x02, 0x7A, 0xA8, 0x00, 0x00})
+	return info
+}
+
+func TestPacePylonNoDesign(t *testing.T) {
+	tel, err := parsePylonPack42(pylonNoDesignInfo())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tel.CellCount != 16 || tel.TempCount != 5 || tel.CapMAh == 0 {
+		t.Fatalf("pylon no-design: %+v", tel)
+	}
+	if tel.RatedMAh != 0 || tel.SohDP != 0 {
+		t.Fatalf("design must be absent: %+v", tel)
+	}
+}
+
+func TestPacePylonProbeNoDesign(t *testing.T) {
+	info60, _ := hex.DecodeString("34383130302D393533385368656E5A68656E20504143452020202020202000090100000000000000000000000000000000")
+	sn93 := append([]byte{0x02}, []byte("TESTBMS00000001")...)
+	tr := &scriptTransport{resp: [][]byte{
+		buildPaceResp(0x12, 0, info60),
+		buildPaceResp(2, 0, sn93),
+		buildPaceResp(2, 0, pylonNoDesignInfo()),
+	}}
+	res, err := pacePYLONBMS{}.Probe(tr, []int{2, 3})
+	if err != nil || res.Kind != probeFound || len(res.Slots) != 1 {
+		t.Fatalf("pylon real no-design probe: %+v %v", res, err)
+	}
+}
+
+func TestEnBMSPylonGuard(t *testing.T) {
+	info60 := make([]byte, 33)
+	copy(info60[0:10], []byte("48100-9538"))
+	copy(info60[10:30], []byte("ShenZhen PACE       "))
+	info60[30], info60[31], info60[32] = 0, 9, 1
+	tr := &scriptTransport{baud: 9600, resp: [][]byte{
+		buildPaceResp(0, 0, []byte("EMU110110S-XXXX-YYMMDD-00001")),
+		buildPaceResp(0x12, 0, info60),
+	}}
+	res, err := enBMS{}.Probe(tr, []int{0})
+	if err != nil || res.Kind != probeNotMine {
+		t.Fatalf("EnBMS должен уступить PYLON: %+v %v", res, err)
 	}
 }

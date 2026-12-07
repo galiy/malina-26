@@ -60,9 +60,10 @@ func ioTimeout(baud int) time.Duration {
 }
 
 type serialTransport struct {
-	p   serialPort
-	to  time.Duration
-	def time.Duration // штатный таймаут для этой скорости (не меняется SetReadTimeout)
+	p    serialPort
+	to   time.Duration
+	def  time.Duration // штатный таймаут для этой скорости (не меняется SetReadTimeout)
+	baud int
 }
 
 func openSerial(path string, baud int) (Transport, error) {
@@ -76,10 +77,11 @@ func openSerial(path string, baud int) (Transport, error) {
 	}
 	p.Flush()
 	d := ioTimeout(baud)
-	return &serialTransport{p: p, to: d, def: d}, nil
+	return &serialTransport{p: p, to: d, def: d, baud: baud}, nil
 }
 
 func (t *serialTransport) SetReadTimeout(d time.Duration) { t.to = d }
+func (t *serialTransport) Baud() int                      { return t.baud }
 
 // DefaultTimeout — штатный таймаут опроса для этой скорости.
 func (t *serialTransport) DefaultTimeout() time.Duration { return t.def }

@@ -298,8 +298,8 @@ func TestTypeSupportsBaud(t *testing.T) {
 	if !typeSupportsBaud(growattBMS{}, 9600) || !typeSupportsBaud(growattBMS{}, 19200) {
 		t.Fatal("growatt должен поддерживать 9600/19200")
 	}
-	if typeSupportsBaud(enBMS{}, 9600) {
-		t.Fatal("enBMS не должен пробоваться на 9600")
+	if !typeSupportsBaud(enBMS{}, 9600) {
+		t.Fatal("enBMS должен пробоваться на 9600")
 	}
 	if !typeSupportsBaud(enBMS{}, 19200) {
 		t.Fatal("enBMS должен пробоваться на 19200")
@@ -358,9 +358,7 @@ func TestProbeAllSkipsOtherTypesAt9600(t *testing.T) {
 	if !bytes.Contains(tr.wb, growattBuildReq(1, growattStateReg, growattStateQty)) {
 		t.Fatal("Growatt state-запрос не отправлен")
 	}
-	if bytes.Contains(tr.wb, []byte("46A4")) {
-		t.Fatal("на 9600 отправлен EnBMS-кадр (A4)")
-	}
+	// EnBMS теперь тоже пробуется на 9600; A4 допустим.
 }
 
 func TestProbeAllFindsGrowattAt9600(t *testing.T) {

@@ -16,7 +16,7 @@ type enBMS struct{}
 func (enBMS) TypeID() uint8  { return typeEnBMS }
 func (enBMS) Name() string   { return "EnBMS-RS485" }
 func (enBMS) Framing() uint8 { return framingNative }
-func (enBMS) Speeds() []int  { return []int{19200} }
+func (enBMS) Speeds() []int  { return []int{9600, 19200} }
 
 // MissThreshold: активная шина — снимаем слот только после 3 подряд неудач
 // (устойчивость к помехам; arch §7/§10).
@@ -94,6 +94,13 @@ func (enBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 		slots = append(slots, probeSlot{Addr: adr, Base: sn})
 	}
 	if len(slots) > 0 {
+		// EnBMS идёт раньше PYLON. Только на 9600 (скорость PYLON)
+		// проверяем PYLON-маркер и не забираем порт у PACE-PYLON.
+		if b, ok := t.(interface{ Baud() int }); ok && b.Baud() == 9600 {
+			if pylonHostCount(t) > 0 {
+				return probeResult{Kind: probeNotMine}, nil
+			}
+		}
 		return probeResult{Kind: probeFound, Slots: slots}, nil
 	}
 	if answeredNoSN {
