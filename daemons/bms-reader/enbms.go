@@ -67,10 +67,9 @@ func enReqTimeout(t Transport, adr int, cid2 byte, info []byte, to time.Duration
 // Probe — проба кандидатов по SN (0xA4). docs/bms/enbms-rs485.md §3.
 //
 // candidates задаёт порядок обхода: весь диапазон 0..15 при поиске на новой
-// шине либо один адрес-дырку при рескане. До первого найденного устройства
-// промахи пропускаются (ищем первый ответивший адрес). После первого Found
-// обход прекращается на первом промахе — дырка/чужое устройство означает конец
-// непрерывного диапазона (arch §6.4). Таймаут пробы — 200 мс (arch §10).
+// шине либо один адрес-дырку при рескане. Поиск идёт по цепочке от младшего
+// адреса (EnBMS — 0-based); на первом промахе останавливаемся (arch §6.4).
+// Таймаут пробы — 200 мс (arch §10).
 func (enBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 	if len(candidates) == 0 {
 		return probeResult{Kind: probeNoAnswer}, nil
@@ -83,19 +82,14 @@ func (enBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 		}
 		f, err := enReqTimeout(t, adr, 0xA4, nil, enProbeTimeout)
 		if err != nil {
-			if len(slots) > 0 {
-				break // после первого Found — конец диапазона
-			}
-			continue // до первого Found — ищем дальше
+			// По правилу §3.4: после первого пропуска дальше не идём.
+			break
 		}
 		sn := strings.TrimSpace(string(f.Info))
 		ok := f.RTN == 0 && len(sn) >= 8 && strings.HasPrefix(sn, "EMU")
 		if !ok {
 			answeredNoSN = true
-			if len(slots) > 0 {
-				break // чужое/без SN на хвосте — конец диапазона
-			}
-			continue // на новой шине чужое устройство не мешает искать наше
+			break // по цепочке: первый невалидный адрес — конец
 		}
 		slots = append(slots, probeSlot{Addr: adr, Base: sn})
 	}

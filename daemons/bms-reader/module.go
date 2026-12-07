@@ -6,9 +6,13 @@ import (
 
 // Внутренние коды типов BMS.
 const (
-	typeAntBMS  uint8 = 1
-	typeEnBMS   uint8 = 2
-	typeGrowatt uint8 = 3
+	typeAntBMS      uint8 = 1
+	typeEnBMS       uint8 = 2
+	typeGrowatt     uint8 = 3
+	typePaceRS232   uint8 = 4
+	typePaceModbus  uint8 = 5
+	typePaceRS485AB uint8 = 6
+	typePacePYLON   uint8 = 7
 )
 
 // probeKind — результат пробы одного типа (arch §19).
@@ -54,11 +58,16 @@ type bmsType interface {
 	Poll(t Transport, addr int) (bmscontract.Telemetry, error)
 }
 
-// bmsTypesOrder — порядок вызова probe-функций (arch §19).
-// Growatt первым: он поддерживает обе скорости (9600/19200); на 19200
-// пробуется до AntBMS/EnBMS.
+// bmsTypesOrder — порядок probe (arch §19, ТЗ §3.5).
+// 9600: PYLON → RS485(AB) → RS232 → Growatt → MODBUS.
+// 19200: AntBMS (пассивный) → Growatt → EnBMS.
+// PACE-типы отфильтровываются по Speeds; Ant/EnBMS — по 19200.
 var bmsTypesOrder = []bmsType{
-	growattBMS{},
+	pacePYLONBMS{},
+	paceRS485ABBMS{},
+	paceRS232BMS{},
 	antBMS{},
+	growattBMS{},
 	enBMS{},
+	paceModbusBMS{},
 }

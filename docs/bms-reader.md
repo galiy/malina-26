@@ -79,6 +79,21 @@ Growatt — Bar Code (`0x0009..0x000C`), иначе привязка к порт
   `0x0017` у BMS означает заряд «+»; в контракт пишется с инверсией (заряд «−»).
   SN — Bar Code `0x0009..0x000C`, иначе BASE по порту (by-path). Детали —
   `docs/bms/growatt-vektor.md`.
+- **PACE-RS232 (`typeId=4`)** — 9600, ADR1, PACE ASCII VER 0x25;
+  `0xC1/C2/42/44`; один порт = одна BMS; BASE = BMS SN. Детали —
+  `docs/bms/pace-rs232.md`.
+- **PACE-MODBUS (`typeId=5`)** — Modbus RTU 9600, slave 1..15; только
+  чтение; BASE = Model SN (0x00A0), fallback порт+адрес. Детали —
+  `docs/bms/pace-modbus.md`.
+- **PACE-RS485(AB) (`typeId=6`)** — PACE ASCII 9600, ADR1..15, мастер 0x90;
+  поиск по цепочке; BASE = SN. Детали — `docs/bms/pace-rs485ab.md`.
+- **PACE-PYLON (`typeId=7`)** — PACE ASCII 9600, хост 0x12; N батарей
+  2..N+1; ID/BASE = `<SN>[<addr>]` (SN мастера), per-slave SN нет.
+  Детали — `docs/bms/pace-pylon.md`.
+- **PACE (typeId 4/5/6/7)** — общая 152-битная раскладка: 0..63 ячейки
+  (4 бита), 64..87 температуры, 88..103 Warning, 104..119 Protection,
+  120..135 Fault, 136..151 Status/Balance. MODBUS/PYLON заполняют
+  агрегаты, per-cell — по возможности.
 - **`alarm`** — фиксированный битфилд **19 байт (152 бита)**; раскладка по типу
   (AntBMS: 28 бит — коды MOS + `system log`; EnBMS: 147 бит — ячейки 64, температуры
   32, одиночные warn 4, `Ext_Bit` Byte0..5 = 47; Growatt: 16 бит — warning

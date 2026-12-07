@@ -322,3 +322,26 @@ func TestWarningsGrowatt(t *testing.T) {
 		t.Fatalf("warning = 0x%04X, ожидалось 0x0025", w)
 	}
 }
+
+func TestPaceWarnings(t *testing.T) {
+	for _, id := range []uint8{4, 5, 6, 7} {
+		var tel bmscontract.Telemetry
+		tel.Alarm[11] = 1 << 0 // Warning 88 -> Vektor 0
+		tel.Alarm[13] = 1 << 1 // Protection 105 -> Vektor 1
+		w := warningsFor(activeTelemetry{TypeID: id, Tel: tel})
+		if w&1 == 0 || w&2 == 0 {
+			t.Fatalf("type %d pace warnings = %#x", id, w)
+		}
+		if w>>14 != 0 {
+			t.Fatalf("type %d: биты старше 13 не обрезаны: %#x", id, w)
+		}
+		// Warning 7 (discharge high) -> V6; Warning 8 (charge low) -> V9.
+		var t2 bmscontract.Telemetry
+		t2.Alarm[11] = 1 << 7 // 95
+		t2.Alarm[12] = 1 << 0 // 96
+		w2 := warningsFor(activeTelemetry{TypeID: id, Tel: t2})
+		if w2&(1<<6) == 0 || w2&(1<<9) == 0 {
+			t.Fatalf("type %d warning map = %#x", id, w2)
+		}
+	}
+}

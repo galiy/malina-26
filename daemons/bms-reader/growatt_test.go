@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"testing"
@@ -15,11 +16,16 @@ type growattTestTransport struct {
 	rp        int
 	idx       int
 	wb        []byte
+	last      []byte
 	source    string
 	to        time.Duration
 }
 
 func (t *growattTestTransport) Read(p []byte) (int, error) {
+	// Новые PACE-пробы на этом же порту не должны получать Modbus-ответы.
+	if len(t.last) < 8 || t.last[1] != modbusFnReadHolding {
+		return 0, errTimeout
+	}
 	if t.idx >= len(t.responses) {
 		return 0, errTimeout
 	}
@@ -42,7 +48,11 @@ func (t *growattTestTransport) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-func (t *growattTestTransport) Write(p []byte) error           { t.wb = append(t.wb, p...); return nil }
+func (t *growattTestTransport) Write(p []byte) error {
+	t.wb = append(t.wb, p...)
+	t.last = append([]byte(nil), p...)
+	return nil
+}
 func (t *growattTestTransport) SetReadTimeout(d time.Duration) { t.to = d }
 func (t *growattTestTransport) Close() error                   { return nil }
 func (t *growattTestTransport) SourceName() string             { return t.source }
@@ -345,13 +355,11 @@ func TestProbeAllSkipsOtherTypesAt9600(t *testing.T) {
 	if bt != nil {
 		t.Fatalf("на молчащем порту найден тип %v", bt.Name())
 	}
-	if len(tr.wb) != 8 {
-		t.Fatalf("байт запроса %d, ожидалось 8 (только Growatt state)", len(tr.wb))
+	if !bytes.Contains(tr.wb, growattBuildReq(1, growattStateReg, growattStateQty)) {
+		t.Fatal("Growatt state-запрос не отправлен")
 	}
-	for _, b := range tr.wb {
-		if b == '~' {
-			t.Fatal("на 9600 отправлен PACE-кадр (EnBMS не отфильтрован)")
-		}
+	if bytes.Contains(tr.wb, []byte("46A4")) {
+		t.Fatal("на 9600 отправлен EnBMS-кадр (A4)")
 	}
 }
 

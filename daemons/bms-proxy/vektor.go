@@ -254,8 +254,38 @@ func warningsFor(at activeTelemetry) uint16 {
 		return enbmsWarnings(&at.Tel)
 	case 3: // Growatt-Vektor: биты уже в раскладке Growatt
 		return growattWarnings(&at.Tel)
+	case 4, 5, 6, 7: // PACE-RS232 / MODBUS / RS485(AB) / PYLON
+		return paceWarnings(&at.Tel)
 	}
 	return 0
+}
+
+// paceWarnings — PACE-раскладка: ячейки 0..63, Warning 88..103,
+// Protection 104..119. В Growatt warning 0..13 пробрасываем Warning и
+// Protection; перекос ячеек — в биты 0/1.
+func paceWarnings(t *bmscontract.Telemetry) uint16 {
+	var w uint16
+	for i := 0; i < 16; i++ {
+		base := i * 4
+		if alarmBit(t.Alarm, base) || alarmBit(t.Alarm, base+1) {
+			w |= 1 << 0
+		}
+		if alarmBit(t.Alarm, base+2) || alarmBit(t.Alarm, base+3) {
+			w |= 1 << 1
+		}
+	}
+	// Категории PACE Warning/Protection (ТЗ §4.5).
+	warnMap := [14]int{0, 1, 2, 3, 4, 5, 8, 6, 9, 7, 11, 12, 10, 13}
+	protMap := [14]int{0, 1, 2, 3, 4, 5, 5, 4, 8, 6, 9, 7, 10, 13}
+	for i := 0; i < 14; i++ {
+		if alarmBit(t.Alarm, 88+i) {
+			w |= 1 << uint(warnMap[i])
+		}
+		if alarmBit(t.Alarm, 104+i) {
+			w |= 1 << uint(protMap[i])
+		}
+	}
+	return w & 0x3FFF
 }
 
 // growattWarnings — warning-биты 0..13 из alarm[0..1] (TypeID=3).

@@ -36,7 +36,7 @@
   (ASCII PACE, YD/T 1363). В нашем типе используется **только RS485**.
 - RS485: транспорт — COM-порт или прозрачный TCP-шлюз; CID2 `0x42` TeleMeter
   (телеметрия), `0x44` TeleState (защиты/режим/ключи/баланс), `0x51` BasicInfo
-  (модель ASCII); **ADR 0-based**; 19200 8N1.
+  (модель ASCII); **ADR 0-based** (ADR0 — BMS-мастер пакета); 19200 8N1.
 - **Серийник есть:** CID2 `0xA4` GetBatSN (host-RS485, 19200, без INFO) → 30 Б ASCII;
   заводское BLE-имя `BP00` не уникально (ключ хранения в sunReceiver — MAC/имя).
 
@@ -59,7 +59,8 @@
 - **Скорости COM:** только **19200** и **9600** (перебор — на уровне типа).
 - **Идентификатор:** ID = BASE. AntBMS-DSP — серийника нет (BASE по ёмкости);
   EnBMS RS485 — серийник есть (BASE = SN); Growatt-Vektor — SN из Bar Code,
-  иначе по порту (by-path). Суффикса `-NNNNN` и реестра нет;
+  иначе по порту (by-path); PACE-RS232/RS485(AB)/MODBUS — SN, иначе
+  порт+адрес; PACE-PYLON — `<SN>[<addr>]` (SN мастера), иначе порт+адрес. Суффикса `-NNNNN` и реестра нет;
   уникальность BASE не гарантируется (несколько BMS с одинаковым BASE дают один
   ряд в tsdb — принятый риск, `docs/bms-reader-arch.md` §9).
 - **Общий контракт:** бинарный, фиксированной длины, макс. 16 ячеек —
@@ -72,3 +73,7 @@
 | AntBMS-DSP | [`antbms-dsp.md`](antbms-dsp.md) | пассивный | ANT live-кадр 140 Б | 19200 (фикс.) |
 | EnBMS RS485 | [`enbms-rs485.md`](enbms-rs485.md) | активный | PACE ASCII (0x42/0x44/0x51) | 19200 8N1 |
 | Growatt-Vektor | [`growatt-vektor.md`](growatt-vektor.md) | активный | Modbus RTU (0x15/0x71, Bar Code) | 9600/19200 8N1 |
+| PACE-RS232 | [`pace-rs232.md`](pace-rs232.md) | активный | PACE ASCII (0xC1/C2/42/44) | 9600 8N1 |
+| PACE-MODBUS | [`pace-modbus.md`](pace-modbus.md) | активный | Modbus RTU | 9600 8N1 |
+| PACE-RS485(AB) | [`pace-rs485ab.md`](pace-rs485ab.md) | активный | PACE ASCII + мастер 0x90 | 9600 8N1 |
+| PACE-PYLON | [`pace-pylon.md`](pace-pylon.md) | активный | PACE ASCII 0x60/61/62 | 9600 8N1 |

@@ -23,6 +23,10 @@
 | `module.go` | интерфейс типа BMS (`Probe`/`Poll`/`Speeds`) |
 | `antbms.go` | тип AntBMS-DSP (пассив, 19200, кадр 140 Б) |
 | `enbms.go`, `pace.go` | тип EnBMS RS485 (PACE ASCII, ADR 0..15, SN `0xA4`) |
+| `pace_rs232.go` | PACE-RS232 (typeId 4) |
+| `pace_modbus.go` | PACE-MODBUS (typeId 5) |
+| `pace_rs485ab.go` | PACE-RS485(AB) (typeId 6) |
+| `pace_pylon.go` | PACE-PYLON (typeId 7) |
 | `growatt.go` | тип Growatt-Vektor (Modbus RTU, 0x15×16 + 0x71×16, SN Bar Code) |
 | `orchestrator.go` | пул источников, backoff/баны, рескан, пулеры |
 | `base.go` | нормализация BASE/ID (ID = BASE, без суффикса) |

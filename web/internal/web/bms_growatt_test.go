@@ -31,3 +31,27 @@ func TestBmsTileGrowattWarning(t *testing.T) {
 		t.Fatal("без warning BmsFault не должен подниматься")
 	}
 }
+
+func TestBmsTypesPACE(t *testing.T) {
+	names := map[int]string{4: "PACE-RS232", 5: "PACE-MODBUS", 6: "PACE-RS485(AB)", 7: "PACE-PYLON"}
+	labels := map[int]string{4: "PACE-RS232", 5: "PACE-MODBUS", 6: "PACE-RS485(AB)", 7: "PACE-PYLON"}
+	for id, want := range names {
+		if got := bmsTypeName(id); got != want {
+			t.Fatalf("bmsTypeName(%d)=%q", id, got)
+		}
+		if got := bmsTypeLabel(id, nil); got != labels[id] {
+			t.Fatalf("bmsTypeLabel(%d)=%q", id, got)
+		}
+	}
+}
+
+func TestBmsTilePACEFault(t *testing.T) {
+	var tel bmscontract.Telemetry
+	tel.CellCount = 16
+	tel.CellsMV[0] = 3300
+	tel.Alarm[13] = 1 // Protection bit 104
+	tile := buildBmsTile(nil, BmsInfo{TypeID: 4}, tel)
+	if !tile.BmsFault {
+		t.Fatal("Protection не поднял BmsFault")
+	}
+}

@@ -54,7 +54,7 @@
   function abit(a, bit) { return (bit >= 0 && (bit >> 3) < a.length) && ((a[bit >> 3] >> (bit & 7)) & 1) === 1; }
   function anib(a, base) { var v = 0; for (var b = 0; b < 4; b++) { if (abit(a, base + b)) { v |= 1 << b; } } return v; }
   function decodeAlarms(d) {
-    var a = d.alarm, out = { alarms: [], protections: [], cell_warn: 0, cell_prot: 0, temp_warn: 0, temp_prot: 0 };
+    var a = d.alarm, out = { alarms: [], protections: [], malfunctions: [], cell_warn: 0, cell_prot: 0, temp_warn: 0, temp_prot: 0 };
     function A(k) { return t("bms.alarm." + k); }
     if (BMS_TYPE === "AntBMS-DSP") {
       // Коды MOS (0..15) — только защитные состояния считаем аварией (нормальные
@@ -89,6 +89,50 @@
                 "battery_overtemp", "temp_low_warn", "power_overtemp", "ambient_warn",
                 "temp_low_warn", "system_low_voltage"];
       for (var gb = 0; gb < gw.length; gb++) { if (abit(a, gb)) { out.alarms.push(A(gw[gb])); } }
+    } else if (BMS_TYPE === "PACE-RS232" || BMS_TYPE === "PACE-MODBUS" ||
+               BMS_TYPE === "PACE-RS485(AB)" || BMS_TYPE === "PACE-PYLON") {
+      // PACE-раскладка: 0..63 ячейки (4 бита), 64..87 температуры,
+      // 88..103 Warning, 104..119 Protection, 120..135 Fault.
+      var cellTxt2 = ["cell_high_warn", "cell_high_prot", "cell_low_warn", "cell_low_prot"];
+      var tempTxt2 = ["temp_high_warn", "temp_high_prot", "temp_low_warn", "temp_low_prot"];
+      for (var ci = 0; ci < d.cell_count && ci < 16; ci++) {
+        var cv = anib(a, ci * 4);
+        for (var cb = 0; cb < 4; cb++) {
+          if (cv & (1 << cb)) {
+            var cm = A("cell") + " " + (ci + 1) + ": " + A(cellTxt2[cb]);
+            if (cb === 1 || cb === 3) { out.protections.push(cm); out.cell_prot |= 1 << ci; }
+            else { out.alarms.push(cm); out.cell_warn |= 1 << ci; }
+          }
+        }
+      }
+      for (var ti = 0; ti < d.temp_count && ti < 8; ti++) {
+        var tv = anib(a, 64 + ti * 4);
+        for (var tb = 0; tb < 4; tb++) {
+          if (tv & (1 << tb)) {
+            var tm = A("sensor") + " " + (ti + 1) + ": " + A(tempTxt2[tb]);
+            if (tb === 1 || tb === 3) { out.protections.push(tm); out.temp_prot |= 1 << ti; }
+            else { out.alarms.push(tm); out.temp_warn |= 1 << ti; }
+          }
+        }
+      }
+      var wkeys = ["cell_high_warn", "cell_low_warn", "overvoltage", "undervoltage",
+                   "charge_current_warn", "overcurrent", "battery_overtemp", "battery_overtemp",
+                   "temp_low_warn", "temp_low_warn", "ambient_warn", "ambient_warn",
+                   "power_overtemp", "system_low_voltage", "ext", "ext"];
+      var pkeys = ["cell_high_prot", "cell_low_prot", "overvoltage", "undervoltage",
+                   "charge_current_warn", "overcurrent", "short_circuit", "overvoltage",
+                   "battery_overtemp", "battery_overtemp", "temp_low_warn", "temp_low_warn",
+                   "power_overtemp", "ambient_warn", "temp_low_warn", "ext"];
+      var fkeys = ["mosfet_fault", "temp_sensor_fault", "cell_fault", "sampling_comm_fault",
+                   "soc_discharge_state", "mosfet_state", "limiter", "ext",
+                   "ext", "ext", "ext", "ext", "ext", "ext", "ext", "ext"];
+      for (var wi = 0; wi < 16; wi++) {
+        if (abit(a, 88 + wi)) { out.alarms.push(A(wkeys[wi]) + " (W" + (wi + 1) + ")"); }
+        if (abit(a, 104 + wi)) { out.protections.push(A(pkeys[wi]) + " (P" + (wi + 1) + ")"); }
+      }
+      for (var fi = 0; fi < 16; fi++) {
+        if (abit(a, 120 + fi)) { out.malfunctions.push(A(fkeys[fi]) + " (F" + (fi + 1) + ")"); }
+      }
     }
     return out;
   }
@@ -162,9 +206,9 @@
   function renderAlarms(d, al) {
     var el = document.getElementById("bmsAlarms"); if (!el) { return; }
     var type = '<div class="alarm-type">' + esc(t("bms.kpi.type")) + ": " + esc(BMS_TYPE) + "</div>";
-    if (!al.alarms.length && !al.protections.length) { el.innerHTML = type + '<span class="ok">' + esc(t("bms.alarms_ok")) + "</span>"; return; }
+    if (!al.alarms.length && !al.protections.length && !al.malfunctions.length) { el.innerHTML = type + '<span class="ok">' + esc(t("bms.alarms_ok")) + "</span>"; return; }
     function group(title, items) { if (!items.length) { return ""; } var g = '<div class="alarm-group"><div class="alarm-group-h">' + esc(title) + " (" + items.length + ")</div><ul>"; for (var i = 0; i < items.length; i++) { g += "<li>" + esc(items[i]) + "</li>"; } return g + "</ul></div>"; }
-    el.innerHTML = type + group(t("bms.protections"), al.protections) + group(t("bms.alarms"), al.alarms);
+    el.innerHTML = type + group(t("bms.protections"), al.protections) + group(t("bms.alarms"), al.alarms) + group(t("bms.malfunctions"), al.malfunctions);
   }
   function render(d) { var al = decodeAlarms(d); renderKpi(d); renderCells(d, al); renderTemps(d, al); renderMos(d); renderAlarms(d, al); }
 

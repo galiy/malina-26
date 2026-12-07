@@ -85,7 +85,7 @@ func readSlotTelemetry(data []byte, slot int, now time.Time) []byte {
 }
 
 // activeTelemetry — телеметрия активного слота вместе с типом BMS из списка
-// shm (typeId: 1=AntBMS, 2=EnBMS, 3=Growatt-Vektor). Нужен для Vektor-маппинга alarm.
+// shm (typeId: 1=AntBMS, 2=EnBMS, 3=Growatt-Vektor, 4=PACE-RS232, 5=PACE-MODBUS, 6=PACE-RS485(AB), 7=PACE-PYLON). Нужен для Vektor-маппинга alarm.
 type activeTelemetry struct {
 	TypeID uint8
 	Tel    bmscontract.Telemetry

@@ -29,11 +29,16 @@ func chksum(body []byte) uint16 {
 	return uint16((-sum) & 0xFFFF)
 }
 
-// buildPace собирает PACE-запрос.
+// buildPace собирает PACE-запрос с VER 0x20 (EnBMS/PYLON).
 func buildPace(adr int, cid2 byte, info []byte) []byte {
+	return buildPaceVer(paceVER, adr, cid2, info)
+}
+
+// buildPaceVer собирает PACE-запрос с произвольным VER (0x20/0x25).
+func buildPaceVer(ver byte, adr int, cid2 byte, info []byte) []byte {
 	lenID := uint16(len(info) * 2)
-	body := fmt.Sprintf("20%02X46%02X%01X%03X%s",
-		adr, cid2, lchksum(lenID), lenID, strings.ToUpper(hex.EncodeToString(info)))
+	body := fmt.Sprintf("%02X%02X46%02X%01X%03X%s",
+		ver, adr, cid2, lchksum(lenID), lenID, strings.ToUpper(hex.EncodeToString(info)))
 	chk := chksum([]byte(body))
 	return []byte(fmt.Sprintf("~%s%04X\r", body, chk))
 }

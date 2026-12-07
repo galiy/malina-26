@@ -22,6 +22,14 @@ func bmsTypeLabel(typeID int, tr map[string]string) string {
 		return pickLabel(tr, "bms.type.en", "EnBMS (RS485)")
 	case 3:
 		return pickLabel(tr, "bms.type.growatt", "Growatt (Vektor)")
+	case 4:
+		return pickLabel(tr, "bms.type.pace_rs232", "PACE-RS232")
+	case 5:
+		return pickLabel(tr, "bms.type.pace_modbus", "PACE-MODBUS")
+	case 6:
+		return pickLabel(tr, "bms.type.pace_rs485ab", "PACE-RS485(AB)")
+	case 7:
+		return pickLabel(tr, "bms.type.pace_pylon", "PACE-PYLON")
 	default:
 		return "BMS"
 	}
@@ -146,7 +154,7 @@ func buildBmsTile(tr map[string]string, b BmsInfo, tel bmscontract.Telemetry) ma
 	// Флаги по типу (alarm — тип-специфичный, раскладка docs/bms/<TYPE>.md).
 	var cellWarn, cellProt uint32
 	switch b.TypeID {
-	case 2: // EnBMS: per-cell warn/protect — alarm-биты 0..63 (4 бита/ячейку:
+	case 2, 4, 5, 6, 7: // EnBMS/PACE: per-cell warn/protect — alarm-биты 0..63
 		// bit0 high-warn, bit1 high-prot, bit2 low-warn, bit3 low-prot).
 		// Семантика — как на странице /bms (см. bms.js decodeAlarms).
 		for i := 0; i < n; i++ {
@@ -172,6 +180,10 @@ func buildBmsTile(tr map[string]string, b BmsInfo, tel bmscontract.Telemetry) ma
 		}
 	case 3: // Growatt-Vektor: warning-биты 0x0022 (alarm-биты 0..13)
 		if alarmAny(&tel, 0, 14) {
+			tile.BmsFault = true
+		}
+	case 4, 5, 6, 7: // PACE: Protection 104..119 + Fault 120..135
+		if alarmAny(&tel, 104, 32) {
 			tile.BmsFault = true
 		}
 	}

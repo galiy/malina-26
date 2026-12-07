@@ -553,6 +553,9 @@ func (o *orchestrator) probeAll(tr Transport, baud int) (bmsType, []probeSlot, b
 // typeSupportsBaud — тип умеет эту скорость (baud<=0 — TCP, без ограничений).
 func typeSupportsBaud(bt bmsType, baud int) bool {
 	if baud <= 0 {
+		if x, ok := bt.(interface{ SupportsTCP() bool }); ok {
+			return x.SupportsTCP()
+		}
 		return true
 	}
 	for _, s := range bt.Speeds() {
