@@ -55,8 +55,30 @@ func hasPaceMaster(t Transport) bool {
 	return false
 }
 
-// paceReqBus — запрос на шине A/B: пропускает мастер-кадры 0x90 и чужие ADR.
+// paceReqBus — запрос на шине A/B: без ожидания паузы мастера. При
+// таймауте/битом кадре — две повторные попытки, каждая с таймаутом 100 мс.
 func paceReqBus(t Transport, adr int, cid2 byte, info []byte, to time.Duration) (paceFrame, error) {
+	const retryTimeout = 100 * time.Millisecond
+	const retryPause = 100 * time.Millisecond
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(retryPause)
+		}
+		timeout := to
+		if attempt > 0 {
+			timeout = retryTimeout
+		}
+		f, err := paceReqBusOnce(t, adr, cid2, info, timeout)
+		if err == nil {
+			return f, nil
+		}
+		lastErr = err
+	}
+	return paceFrame{}, lastErr
+}
+
+func paceReqBusOnce(t Transport, adr int, cid2 byte, info []byte, to time.Duration) (paceFrame, error) {
 	if d, ok := t.(interface{ DrainInput() }); ok {
 		d.DrainInput()
 	}
@@ -101,9 +123,22 @@ func (paceRS485ABBMS) Probe(t Transport, candidates []int) (probeResult, error) 
 	if len(candidates) == 0 {
 		return probeResult{Kind: probeNoAnswer}, nil
 	}
-	// Один кандидат-дырка: пробуем только его.
+	// AB отличается от PACE-MODBUS/PYLON только реальным мастер-трафиком
+	// 0x90. Без него не угадываем: PACE-RS232/конфиг.
+	if !hasPaceMaster(t) {
+		return probeResult{Kind: probeNotMine}, nil
+	}
+	// Один кандидат-дырка: проверяем только его.
 	if len(candidates) == 1 && candidates[0] != 1 {
-		f, err := paceReqBus(t, candidates[0], 0x42, []byte{byte(candidates[0])}, 200*time.Millisecond)
+		adr := candidates[0]
+		if adr < 1 || adr > 15 {
+			return probeResult{Kind: probeNoAnswer}, nil
+		}
+		f, err := paceReqBus(t, adr, 0xC1, nil, 200*time.Millisecond)
+		if err != nil || f.RTN != 0 {
+			return probeResult{Kind: probeNoAnswer}, nil
+		}
+		f, err = paceReqBus(t, adr, 0x42, []byte{byte(adr)}, 200*time.Millisecond)
 		if err != nil || f.RTN != 0 {
 			return probeResult{Kind: probeNoAnswer}, nil
 		}
@@ -111,23 +146,10 @@ func (paceRS485ABBMS) Probe(t Transport, candidates []int) (probeResult, error) 
 		if err != nil || !pacePackPlausible(r) {
 			return probeResult{Kind: probeNotMine}, nil
 		}
-		return probeResult{Kind: probeFound, Slots: []probeSlot{{Addr: candidates[0], Base: pace485Base(t, candidates[0])}}}, nil
+		return probeResult{Kind: probeFound, Slots: []probeSlot{{Addr: adr, Base: pace485Base(t, adr)}}}, nil
 	}
 	if !containsAddr(candidates, 1) {
 		return probeResult{Kind: probeNoAnswer}, nil
-	}
-	// Пассивная метка AB — до активных запросов.
-	ab := hasPaceMaster(t)
-	if !ab {
-		if _, err := paceReqBus(t, 1, 0xC1, nil, 200*time.Millisecond); err != nil {
-			return probeResult{Kind: probeNoAnswer}, nil
-		}
-		if _, err := paceReqBus(t, 2, 0xC1, nil, 200*time.Millisecond); err == nil {
-			ab = true
-		}
-	}
-	if !ab {
-		return probeResult{Kind: probeNotMine}, nil
 	}
 	var slots []probeSlot
 	for _, adr := range candidates {
@@ -169,9 +191,6 @@ func (paceRS485ABBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error)
 		return zero, fmt.Errorf("pace-rs485ab: адрес %d", addr)
 	}
 	f, err := paceReqBus(t, addr, 0x42, []byte{byte(addr)}, defTimeout(t))
-	if err != nil {
-		f, err = paceReqBus(t, addr, 0x42, []byte{byte(addr)}, defTimeout(t))
-	}
 	if err != nil || f.RTN != 0 {
 		return zero, fmt.Errorf("pace-rs485ab: 0x42: %w rtn=%d", err, f.RTN)
 	}
@@ -187,6 +206,9 @@ func (paceRS485ABBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error)
 	}
 	if r.Mode == 0 {
 		r.Mode = modeFromCurrent(r.CurrentDA)
+	}
+	if pacePackGap > 0 {
+		time.Sleep(pacePackGap) // пауза между BMS на общей шине
 	}
 	return r, nil
 }

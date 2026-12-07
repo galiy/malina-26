@@ -63,11 +63,13 @@ type bmsType interface {
 // 19200: AntBMS (пассивный) → Growatt → EnBMS.
 // PACE-типы отфильтровываются по Speeds; Ant/EnBMS — по 19200.
 var bmsTypesOrder = []bmsType{
-	pacePYLONBMS{},
+	// На 9600 AB-probe первым: он должен увидеть мастер-трафик 0x90
+	// до Growatt/PACE-проб. На 19200 AB отфильтровывается по Speeds.
 	paceRS485ABBMS{},
-	paceRS232BMS{},
-	antBMS{},
 	growattBMS{},
+	antBMS{},
 	enBMS{},
+	pacePYLONBMS{},
+	paceRS232BMS{},
 	paceModbusBMS{},
 }

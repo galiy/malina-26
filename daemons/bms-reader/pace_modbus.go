@@ -25,6 +25,14 @@ func (paceModbusBMS) MissThreshold() int { return 3 }
 func (paceModbusBMS) MaxAddr() int       { return 15 }
 func (paceModbusBMS) MinAddr() int       { return 1 }
 
+// paceModbusPause — межкадровая/межзапросная пауза. Без неё второй BMS
+// на шине не успевает ответить на 0x0000×32 (проверено на .68).
+func paceModbusPause() {
+	if growattGap > 0 {
+		time.Sleep(growattGap)
+	}
+}
+
 func (paceModbusBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 	if len(candidates) == 0 {
 		return probeResult{Kind: probeNoAnswer}, nil
@@ -42,6 +50,7 @@ func (paceModbusBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 			continue
 		}
 		temps, terr := growattReadBlock(t, adr, 0x001F, 6, 200*time.Millisecond)
+		paceModbusPause()
 		if terr != nil || len(temps) < 6 || !paceModbusTempsPlausible(temps) {
 			if len(slots) > 0 || i == 0 {
 				break
@@ -87,7 +96,9 @@ func paceModbusTempsPlausible(v []uint16) bool {
 }
 
 func paceModbusBase(t Transport, adr int) string {
+	paceModbusPause()
 	vals, err := growattReadBlock(t, adr, 0x00A0, 10, 200*time.Millisecond)
+	paceModbusPause()
 	if err == nil && len(vals) == 10 {
 		b := make([]byte, 0, 20)
 		for _, v := range vals {
@@ -106,10 +117,12 @@ func (paceModbusBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error) 
 	if addr < 1 || addr > 15 {
 		return zero, fmt.Errorf("pace-modbus: адрес %d", addr)
 	}
+	paceModbusPause()
 	vals, err := growattReadBlock(t, addr, 0x0000, 32, defTimeout(t))
 	if err != nil || len(vals) < 32 {
 		return zero, fmt.Errorf("pace-modbus: 0x0000: %w", err)
 	}
+	paceModbusPause()
 	temps, err := growattReadBlock(t, addr, 0x001F, 6, defTimeout(t))
 	if err != nil || len(temps) < 6 {
 		return zero, fmt.Errorf("pace-modbus: 0x001F: %w", err)
@@ -136,12 +149,20 @@ func (paceModbusBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error) 
 	// Alarm: 0x0009 Warning, 0x000A Protection, 0x000B Fault, 0x000C Balance.
 	setRegAlarm(&r.Alarm, 88, vals[9])
 	setRegAlarm(&r.Alarm, 104, vals[10])
-	setRegAlarm(&r.Alarm, 120, vals[11])
+	// 0x000B: биты 0..7 — Fault; 8..14 — Status/state (не алармы).
+	setRegAlarm(&r.Alarm, 120, vals[11]&0x00FF)
 	setRegAlarm(&r.Alarm, 136, vals[12])
+	if vals[11]&(1<<10) != 0 {
+		r.Flags |= bmscontract.FlagChargeMOS
+	}
+	if vals[11]&(1<<11) != 0 {
+		r.Flags |= bmscontract.FlagDischargeMOS
+	}
 	r.Mode = modeFromCurrent(r.CurrentDA)
 	u := float64(r.TotalCV) * 0.01
 	i := float64(r.CurrentDA) * 0.01
 	r.PowerW = int32(math.Round(u * i))
+	paceModbusPause()
 	return r, nil
 }
 

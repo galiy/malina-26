@@ -20,11 +20,14 @@ Modbus RTU, RS485, **9600 8N1**, slave 1..15. Только чтение (мон�
 ## Mapping/Alarm
 
 Ток инвертируется в контракт (разряд +); напряжение/ёмкости ×10; SOC/SOH
-×10. Alarm: Warning → биты 88..103, Protection → 104..119, Fault →
-120..135, Balance → 136..151. `bms-proxy` отдаёт Warning+Protection
+×10. Alarm: Warning → 88..103, Protection → 104..119, Fault (0x000B bits 0..7)
+→ 120..127, Balance → 136..151. Биты 0x000B 8..14 — status (SOC/discharge,
+MOSFET on/off, limiter), не алармы; MOSFET-состояния идут в `flags`. `bms-proxy` отдаёт Warning+Protection
 в Vektor `0x0022`.
 
 ## Поиск
 
 Цепочка 1..15 (ADR2 только после ADR1, стоп на первом пропуске); rescan —
 дырки + `Last+1`. BASE = Model SN (`0x00A0`), fallback порт+адрес.
+
+См. также: `pace-rs485-modes.md` — режимы RS485 и переключение протокола.

@@ -120,6 +120,9 @@ func (pacePYLONBMS) Poll(t Transport, addr int) (bmscontract.Telemetry, error) {
 	if r.Mode == 0 {
 		r.Mode = modeFromCurrent(r.CurrentDA)
 	}
+	if pacePackGap > 0 {
+		time.Sleep(pacePackGap) // пауза между батареями PYLON
+	}
 	return r, nil
 }
 

@@ -196,3 +196,17 @@ func TestEnBmsStopsAtAdr0WithoutSN(t *testing.T) {
 		t.Fatalf("после ADR0 отправлено больше одного кадра: %d байт", n)
 	}
 }
+
+func TestPaceRS485ABRejectsWithoutMaster(t *testing.T) {
+	// PACE-ответы на C1/0x42 без мастер-кадров 0x90 не должны давать AB.
+	tr := &scriptTransport{resp: [][]byte{
+		buildPaceResp(1, 0, []byte("P16S200A")),
+		buildPaceResp(1, 0, pace42Info()),
+		buildPaceResp(2, 0, []byte("P16S200A")),
+		buildPaceResp(2, 0, pace42Info()),
+	}}
+	res, err := paceRS485ABBMS{}.Probe(tr, []int{1, 2})
+	if err != nil || res.Kind != probeNotMine {
+		t.Fatalf("AB без 0x90: %+v %v", res, err)
+	}
+}

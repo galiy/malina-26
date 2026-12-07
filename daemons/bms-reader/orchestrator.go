@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,16 +30,20 @@ type source struct {
 	serial string
 	host   string
 	port   int
+	baud   int
 	tr     Transport
 	mu     sync.Mutex // сериализация обмена на шине
 }
 
 // srcState — состояние шины: тип + активные слоты + один пулер-поток.
 type srcState struct {
-	src  *source
-	bt   bmsType
-	mu   sync.Mutex
-	devs []*device
+	src         *source
+	bt          bmsType
+	mu          sync.Mutex
+	devs        []*device
+	recheck     bool // после потери: полный probeAll для переопределения типа
+	recheckType uint8
+	recheckHits int
 }
 
 type device struct {
@@ -99,6 +104,7 @@ type probeOutcome struct {
 	slots   []probeSlot
 	tr      Transport
 	reason  string
+	replace bool // тип источника изменился: снять источник и пересобрать
 }
 
 type orchestrator struct {
@@ -409,9 +415,46 @@ func (o *orchestrator) probeSync(j probeJob) probeOutcome {
 		if j.adr < 0 {
 			return out
 		}
-		j.st.src.mu.Lock()
-		res, err := j.st.bt.Probe(j.st.src.tr, []int{j.adr})
-		j.st.src.mu.Unlock()
+		st := j.st
+		st.mu.Lock()
+		recheck := st.recheck
+		st.mu.Unlock()
+		st.src.mu.Lock()
+		if recheck {
+			matched, slots, _ := o.probeAll(st.src.tr, st.src.baud)
+			st.src.mu.Unlock()
+			if matched == nil {
+				return out // recheck сохраняется до успешной пробы
+			}
+			st.mu.Lock()
+			if matched.TypeID() == st.bt.TypeID() {
+				st.recheck = false
+				st.recheckHits = 0
+				st.recheckType = 0
+			} else if st.recheckType == matched.TypeID() {
+				st.recheckHits++
+			} else {
+				st.recheckType = matched.TypeID()
+				st.recheckHits = 1
+			}
+			confirm := st.recheckHits >= 2
+			if confirm {
+				st.recheck = false
+			}
+			st.mu.Unlock()
+			if matched.TypeID() != st.bt.TypeID() && !confirm {
+				out.kind = probeNoAnswer
+				out.reason = "подтверждение смены типа"
+				return out
+			}
+			out.kind = probeFound
+			out.matched = matched
+			out.slots = slots
+			out.replace = matched.TypeID() != st.bt.TypeID()
+			return out
+		}
+		res, err := st.bt.Probe(st.src.tr, []int{j.adr})
+		st.src.mu.Unlock()
 		if err == nil {
 			out.kind = res.Kind
 			out.slots = res.Slots
@@ -430,6 +473,7 @@ func (o *orchestrator) probeSync(j probeJob) probeOutcome {
 			}
 			matched, slots, notMine := o.probeAll(tr, baud)
 			if matched != nil {
+				j.src.baud = baud
 				out.kind = probeFound
 				out.matched = matched
 				out.slots = slots
@@ -502,6 +546,10 @@ func (o *orchestrator) applyProbe(out probeOutcome) {
 	if !o.hasState(j.src.desc) {
 		return // шина потеряна, результат неактуален
 	}
+	if out.replace {
+		o.dropSource(j.st)
+		return
+	}
 	key := backoffKey(j.src.desc, j.adr)
 	switch out.kind {
 	case probeFound:
@@ -535,6 +583,13 @@ func (o *orchestrator) probeAll(tr Transport, baud int) (bmsType, []probeSlot, b
 		}
 		if !typeSupportsBaud(bt, baud) {
 			continue
+		}
+		// Перед активной пробой сбрасываем накопленный мусор/поток.
+		// AntBMS пассивен — его поток не трогаем.
+		if bt.TypeID() != typeAntBMS {
+			if d, ok := tr.(interface{ DrainInput() }); ok {
+				d.DrainInput()
+			}
 		}
 		res, err := bt.Probe(tr, allCandidates(bt))
 		if err != nil {
@@ -872,8 +927,48 @@ func (o *orchestrator) loseDevice(d *device) {
 		st.src.mu.Unlock()
 		return
 	}
-	// Одно из устройств выпало — состав слотов изменился.
+	// Одно из устройств выпало: не снимаем рабочие слоты. Помечаем источник
+	// на полный probeAll; если тип действительно сменился, applyProbe снимет
+	// источник и следующий scan пересоберёт его с новым протоколом.
+	st.mu.Lock()
+	st.recheck = true
+	st.recheckType = 0
+	st.recheckHits = 0
+	st.mu.Unlock()
 	o.clearBackoffPrefix(st.src.desc)
+}
+
+// dropSource снимает все оставшиеся устройства источника и закрывает
+// транспорт, чтобы scan выполнил полный probeAll. Нужен при смене протокола
+// BMS: иначе тип источника «залипает».
+func (o *orchestrator) dropSource(st *srcState) {
+	o.mu.Lock()
+	if o.states[st.src.desc] != st {
+		o.mu.Unlock()
+		return
+	}
+	delete(o.states, st.src.desc)
+	st.mu.Lock()
+	devs := append([]*device(nil), st.devs...)
+	st.devs = nil
+	st.mu.Unlock()
+	for _, d := range devs {
+		if o.devBySlot[d.slot] != d {
+			continue
+		}
+		delete(o.devBySlot, d.slot)
+		o.freeSlots = append(o.freeSlots, d.slot)
+		o.hints[slotKey{src: d.st.src.desc, addr: d.addr, typeID: d.st.bt.TypeID(), id: d.id}] = d.slot
+	}
+	o.mu.Unlock()
+	for _, d := range devs {
+		o.seg.release(d.slot)
+	}
+	o.clearBackoffPrefix(st.src.desc)
+	o.bumpBackoff(st.src.desc, "источник переопределяется")
+	st.src.mu.Lock()
+	st.src.tr.Close()
+	st.src.mu.Unlock()
 }
 
 // probeCandidates — адреса для рескана: дырки в занятом диапазоне и max+1,
@@ -942,8 +1037,19 @@ func (o *orchestrator) planRescan() []probeJob {
 		if _, passive := st.bt.(antBMS); passive {
 			continue
 		}
+		st.mu.Lock()
+		recheck := st.recheck
+		st.mu.Unlock()
 		cands := o.probeCandidates(st)
-		if len(cands) == 0 {
+		if len(cands) == 0 && !recheck {
+			continue
+		}
+		if recheck {
+			adr := 0
+			if len(cands) > 0 {
+				adr = cands[0]
+			}
+			jobs = append(jobs, probeJob{src: st.src, st: st, adr: adr})
 			continue
 		}
 		adr := -1
@@ -1090,6 +1196,9 @@ func unionSpeeds() []int {
 			}
 		}
 	}
+	// Serial: сначала 19200 (legacy Ant/EnBMS), затем 9600 (PACE/Modbus).
+	// Иначе новые PACE-пробы на 9600 «мусорят» в legacy до их обнаружения.
+	sort.Sort(sort.Reverse(sort.IntSlice(out)))
 	return out
 }
 

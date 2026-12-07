@@ -74,6 +74,8 @@
 | EnBMS RS485 | [`enbms-rs485.md`](enbms-rs485.md) | активный | PACE ASCII (0x42/0x44/0x51) | 19200 8N1 |
 | Growatt-Vektor | [`growatt-vektor.md`](growatt-vektor.md) | активный | Modbus RTU (0x15/0x71, Bar Code) | 9600/19200 8N1 |
 | PACE-RS232 | [`pace-rs232.md`](pace-rs232.md) | активный | PACE ASCII (0xC1/C2/42/44) | 9600 8N1 |
+| PACE RS485 modes | [`pace-rs485-modes.md`](pace-rs485-modes.md) | настройка | PbmsTools: PYLON/PACE_MODBUS/GROWATT/… | 9600 8N1 |
+
 | PACE-MODBUS | [`pace-modbus.md`](pace-modbus.md) | активный | Modbus RTU | 9600 8N1 |
 | PACE-RS485(AB) | [`pace-rs485ab.md`](pace-rs485ab.md) | активный | PACE ASCII + мастер 0x90 | 9600 8N1 |
 | PACE-PYLON | [`pace-pylon.md`](pace-pylon.md) | активный | PACE ASCII 0x60/61/62 | 9600 8N1 |

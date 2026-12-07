@@ -198,9 +198,10 @@ func parsePacePack42(p []byte) (bmscontract.Telemetry, error) {
 	return r, nil
 }
 
-// applyPacePack44 раскладывает алерты 0x44 в общую гибридную раскладку:
-// 0..63 ячейки (4 бита), 64..87 температуры (4 бита),
-// 88..103 Warning, 104..119 Protection, 120..135 Fault, 136..151 Status.
+// applyPacePack44 раскладывает 0x44 по A.18:
+// cell/temp warn-коды, затем 12 байт:
+// charge current / total voltage / discharge current warn,
+// protect1/2, instructions, control, fault, balance1/2, warn1/2.
 func applyPacePack44(r *bmscontract.Telemetry, p []byte) {
 	if len(p) < 4 {
 		return
@@ -211,10 +212,15 @@ func applyPacePack44(r *bmscontract.Telemetry, p []byte) {
 		return
 	}
 	for i := 0; i < cc && i < bmscontract.MaxCells; i++ {
-		for b := 0; b < 4; b++ {
-			if p[o+i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, i*4+b)
-			}
+		switch c := p[o+i]; {
+		case c == 1: // below lower
+			setAlarmBit(&r.Alarm, i*4+2)
+		case c == 2: // above upper
+			setAlarmBit(&r.Alarm, i*4)
+		case c == 0xF0:
+			setAlarmBit(&r.Alarm, i*4+1)
+		case c >= 0x80 && c <= 0xEF:
+			setAlarmBit(&r.Alarm, i*4)
 		}
 	}
 	o += cc
@@ -227,35 +233,50 @@ func applyPacePack44(r *bmscontract.Telemetry, p []byte) {
 		return
 	}
 	for i := 0; i < tc && i < 6; i++ {
-		for b := 0; b < 4; b++ {
-			if p[o+i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, 64+i*4+b)
-			}
+		switch c := p[o+i]; {
+		case c == 1:
+			setAlarmBit(&r.Alarm, 64+i*4+2)
+		case c == 2:
+			setAlarmBit(&r.Alarm, 64+i*4)
+		case c == 0xF0:
+			setAlarmBit(&r.Alarm, 64+i*4+1)
+		case c >= 0x80 && c <= 0xEF:
+			setAlarmBit(&r.Alarm, 64+i*4)
 		}
 	}
 	o += tc
-	o += 3 // charge/total/discharge state
-	if o+9 > len(p) {
+	if o+12 > len(p) {
 		return
 	}
-	status := p[o : o+9]
-	// status[0..1] Warning, [2..3] Protection, [4..5] Fault, [6..7] Status.
-	for i := 0; i < 2; i++ {
-		for b := 0; b < 8; b++ {
-			if status[i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, 88+i*8+b)
-			}
-			if status[2+i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, 104+i*8+b)
-			}
-			if status[4+i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, 120+i*8+b)
-			}
-			if status[6+i]&(1<<b) != 0 {
-				setAlarmBit(&r.Alarm, 136+i*8+b)
-			}
-		}
+	t := p[o : o+12]
+	// Warning-коды отдельных параметров.
+	if t[0] != 0 {
+		setAlarmBit(&r.Alarm, 88)
 	}
+	if t[1] != 0 {
+		setAlarmBit(&r.Alarm, 89)
+	}
+	if t[2] != 0 {
+		setAlarmBit(&r.Alarm, 90)
+	}
+	// Protection state1/2.
+	setRegAlarm(&r.Alarm, 104, uint16(t[3])|uint16(t[4])<<8)
+	// Instructions state: bit1 CFET ON, bit2 DFET ON.
+	if t[5]&0x02 != 0 {
+		r.Flags |= bmscontract.FlagChargeMOS
+	}
+	if t[5]&0x04 != 0 {
+		r.Flags |= bmscontract.FlagDischargeMOS
+	}
+	// Fault state (A.23): только реальные fault-биты.
+	setRegAlarm(&r.Alarm, 120, uint16(t[7]))
+	// Balance state1/2.
+	r.BalanceMask = uint32(t[8]) | uint32(t[9])<<8
+	if r.BalanceMask != 0 {
+		r.Flags |= bmscontract.FlagBalancer
+	}
+	// Warn state1/2.
+	setRegAlarm(&r.Alarm, 88, uint16(t[10])|uint16(t[11])<<8)
 }
 
 func containsAddr(candidates []int, want int) bool {

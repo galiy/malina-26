@@ -18,11 +18,11 @@ full×10, cycle, design×10. SOC = remain/full, SOH = full/design.
 
 ## 0x44 и alarm
 
-Ячейки по 1 Б (4 бита/ячейку: HVwarn/OVprot/LVwarn/UVprot), температуры
-по 1 Б, 3 state + `status[9]`. Раскладка контракта: 0..63 ячейки,
-64..87 температуры, 88..103 Warning, 104..119 Protection,
-120..135 Fault, 136..151 Status. Точная семантика `status` проверяется
-на живой тревоге.
+Ячейки по 1 Б — код (00 normal, 01 ниже, 02 выше, F0 прочее);
+температуры так же. Хвост — 12 байт A.18: charge/total/discharge current
+warn, protect1/2, instructions, control, fault, balance1/2, warn1/2.
+Instructions bit1/2 → CFET/DFET; fault → Fault 120..127; protect1/2 →
+104..119; warn1/2 → 88..103. Раскладка: 0..63 ячейки, 64..87 температуры.
 
 ## Probe/Poll
 

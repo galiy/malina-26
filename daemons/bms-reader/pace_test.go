@@ -73,42 +73,53 @@ func TestParsePylonPack42(t *testing.T) {
 func TestApplyPacePack44(t *testing.T) {
 	info := []byte{
 		0x00, 0x01, 0x02, // dataflag/addr/cells
-		0x02, 0x00, // две ячейки: бит1 = OVprot
-		0x06,                               // temp_count
-		0x00, 0x01, 0x00, 0x00, 0x00, 0x00, // temp alarms: sensor 2 bit0
-		0x00, 0x00, 0x00,
-		0x01, 0x00, // status[0..1] Warning bit0
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x02, 0x00, // cell0 above upper; cell1 normal
+		0x06, // temp count
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, // charge/total/discharge warn
+		0x00, 0x00, // protect1/2
+		0x06,       // instructions: CFET+DFET ON
+		0x00,       // control
+		0x00,       // fault
+		0x00, 0x00, // balance1/2
+		0x00, 0x00, // warn1/2
 	}
 	var tel bmscontract.Telemetry
 	applyPacePack44(&tel, info)
-	if tel.Alarm[0]&0x02 == 0 { // cell 1 (i=0) OVprot -> bit1
-		t.Fatal("нет per-cell OVprot")
+	if tel.Alarm[0]&0x01 == 0 { // cell 1 above -> HVwarn
+		t.Fatal("нет per-cell above-upper warn")
 	}
-	if tel.Alarm[11]&0x01 == 0 { // Warning 88
-		t.Fatal("нет Warning bit0")
+	if tel.Flags&(bmscontract.FlagChargeMOS|bmscontract.FlagDischargeMOS) != (bmscontract.FlagChargeMOS | bmscontract.FlagDischargeMOS) {
+		t.Fatalf("flags = %#x", tel.Flags)
+	}
+}
+
+func TestApplyPacePack44TempAndFault(t *testing.T) {
+	info := []byte{
+		0x00, 0x01, 0x01, // one cell
+		0x00,                               // cell normal
+		0x06,                               // temp count
+		0x00, 0x00, 0x02, 0x00, 0x00, 0x00, // temp 3 above
+		0x00, 0x00, 0x00,
+		0x00, 0x00,
+		0x00,
+		0x00,
+		0x01, // Fault: charge MOS fault
+		0x00, 0x00,
+		0x00, 0x00,
+	}
+	var tel bmscontract.Telemetry
+	applyPacePack44(&tel, info)
+	if tel.Alarm[9]&0x01 == 0 { // 64 + 2*4 = 72 -> byte9 bit0
+		t.Fatal("нет temp above-upper warn")
+	}
+	if tel.Alarm[15]&0x01 == 0 { // Fault bit0 -> 120 -> byte15 bit0
+		t.Fatal("нет Fault bit0")
 	}
 }
 
 func TestPylonBaseSN(t *testing.T) {
 	if got := pylonBaseSN("SN", 3); got != "SN[3]" {
 		t.Fatalf("pylonBaseSN = %q", got)
-	}
-}
-
-func TestApplyPacePack44TempAndFault(t *testing.T) {
-	info := []byte{
-		0x00, 0x01, 0x01, 0x00,
-		0x06, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, // sensor 4 bit2
-		0x00, 0x00, 0x00,
-		0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, // Fault bit0
-	}
-	var tel bmscontract.Telemetry
-	applyPacePack44(&tel, info)
-	if tel.Alarm[9]&0x40 == 0 { // sensor 4, bit2 -> 64+3*4+2 = 78
-		t.Fatal("нет temp alarm bit")
-	}
-	if tel.Alarm[15]&0x01 == 0 { // 120 -> byte 15 bit0
-		t.Fatal("нет Fault bit0")
 	}
 }
