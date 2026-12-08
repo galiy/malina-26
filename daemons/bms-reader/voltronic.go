@@ -46,7 +46,8 @@ func voltronicReadBlock(t Transport, addr int, to time.Duration) ([]uint16, erro
 }
 
 // voltronicReadChunk — Voltronic LIB: ответ содержит ДВУХБАЙТОВУЮ длину
-// данных (байты), затем данные. Это не стандартный Modbus-ответ с 1 байтом.
+// данных в **регистрах**, затем данные (length*2 байт). Это не стандартный
+// Modbus-ответ с 1 байтом.
 func voltronicReadChunk(t Transport, addr, reg, qty int, to time.Duration) ([]uint16, error) {
 	if f, ok := t.(interface{ DrainInput() }); ok {
 		f.DrainInput()
@@ -69,10 +70,10 @@ func voltronicReadChunk(t Transport, addr, reg, qty int, to time.Duration) ([]ui
 				return nil, errGrowattProto
 			}
 			ln := int(binary.BigEndian.Uint16(acc[2:4]))
-			if ln != qty*2 {
+			if ln != qty {
 				return nil, errGrowattProto
 			}
-			need = 4 + ln + 2
+			need = 4 + ln*2 + 2
 		}
 		if need > 0 && len(acc) >= need {
 			frame := acc[:need]

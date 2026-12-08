@@ -96,6 +96,7 @@ func (seBMS) Probe(t Transport, candidates []int) (probeResult, error) {
 	if !sePlausible(v) {
 		return probeResult{Kind: probeNotMine}, nil
 	}
+	time.Sleep(growattGap) // SE не любит два запроса без межкадровой паузы
 	sn := seSerial(t)
 	if sn == "" {
 		return probeResult{Kind: probeNotMine}, nil
