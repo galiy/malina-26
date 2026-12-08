@@ -258,8 +258,6 @@ func warningsFor(at activeTelemetry) uint16 {
 		return paceWarnings(&at.Tel)
 	case 8: // VOLTRONIC: отдельная раскладка warning/protection
 		return voltronicWarnings(&at.Tel)
-	case 11: // WOW: карта PACE-MODBUS
-		return paceWarnings(&at.Tel)
 	}
 	return 0
 }

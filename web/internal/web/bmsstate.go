@@ -86,8 +86,6 @@ func bmsTypeName(code int) string {
 		return "VOLTRONIC"
 	case 9:
 		return "SCHNEIDER-ELECTRIC"
-	case 11:
-		return "WOW"
 	default:
 		return "unknown"
 	}

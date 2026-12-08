@@ -114,15 +114,6 @@ func TestSEProbePoll(t *testing.T) {
 	}
 }
 
-func TestWOWType(t *testing.T) {
-	if got := (wowBMS{}).TypeID(); got != typeWOW {
-		t.Fatalf("type=%d", got)
-	}
-	if got := (wowBMS{}).Name(); got != "WOW" {
-		t.Fatalf("name=%q", got)
-	}
-}
-
 var _ = time.Second
 var _ = bmscontract.Telemetry{}
 

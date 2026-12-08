@@ -16,7 +16,6 @@ const (
 	typeVoltronic   uint8 = 8
 	typeSE          uint8 = 9
 	// 10 зарезервирован под LUXPOWER_V03 (вне текущего скоупа).
-	typeWOW uint8 = 11
 )
 
 // probeKind — результат пробы одного типа (arch §19).
@@ -63,8 +62,10 @@ type bmsType interface {
 }
 
 // bmsTypesOrder — порядок probe (arch §19, ТЗ §3.5).
-// 9600: AB → Growatt → EnBMS → PYLON → RS232 → MODBUS → VOLTRONIC → WOW.
+// 9600: AB → Growatt → EnBMS → PYLON → RS232 → MODBUS → VOLTRONIC.
 // 19200: Growatt → AntBMS (пассивный) → EnBMS → SCHNEIDER-ELECTRIC.
+// Режим RS485 0D WOW намеренно не выделяется: его карта совпадает с
+// PACE-MODBUS, отдельного TypeID нет.
 // Новые/редкие протоколы стоят в конце соответствующей скорости: сначала
 // проверяются массовые типы, затем новые.
 // PACE-типы отфильтровываются по Speeds; Ant/EnBMS — по 19200.
@@ -79,6 +80,5 @@ var bmsTypesOrder = []bmsType{
 	paceRS232BMS{},
 	paceModbusBMS{},
 	voltronicBMS{},
-	wowBMS{},
 	seBMS{},
 }

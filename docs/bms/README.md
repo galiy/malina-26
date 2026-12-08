@@ -61,7 +61,7 @@
   EnBMS RS485 — серийник есть (BASE = SN); Growatt-Vektor — SN из Bar Code,
   иначе по порту (by-path); PACE-RS232/RS485(AB)/MODBUS — SN, иначе
   порт+адрес; PACE-PYLON — `<SN>[<addr>]` (SN мастера), иначе порт+адрес;
-  VOLTRONIC — порт+адрес, WOW — SN/порт, SCHNEIDER-ELECTRIC — ASCII SN
+  VOLTRONIC — порт+адрес, SCHNEIDER-ELECTRIC — ASCII SN
   (SN обязателен для probe). Суффикса `-NNNNN` и реестра нет;
   уникальность BASE не гарантируется (несколько BMS с одинаковым BASE дают один
   ряд в tsdb — принятый риск, `docs/bms-reader-arch.md` §9).
@@ -82,4 +82,3 @@
 | PACE-PYLON | [`pace-pylon.md`](pace-pylon.md) | активный | PACE ASCII 0x60/61/62 | 9600 8N1 |
 | VOLTRONIC | [`voltronic.md`](voltronic.md) | активный | Voltronic LIB / Modbus RTU | 9600 8N1 |
 | SCHNEIDER-ELECTRIC | [`se.md`](se.md) | активный | Schneider Electric, input regs | 19200 8N1 |
-| WOW | [`wow.md`](wow.md) | зарегистрирован | WOW_RS485_Modbus_V1.3 (карта PACE); авто-детект неотличим от PACE-MODBUS | 9600 8N1 |

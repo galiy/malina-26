@@ -1436,7 +1436,6 @@
   "bms.type.pace_pylon": "PACE-PYLON",
   "bms.type.voltronic": "VOLTRONIC",
   "bms.type.se": "SCHNEIDER-ELECTRIC",
-  "bms.type.wow": "WOW",
   "bms.mode.idle": "Idle",
   "bms.mode.discharge": "Discharge",
   "bms.mode.charge": "Charge",

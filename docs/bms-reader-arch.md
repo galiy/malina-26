@@ -415,7 +415,7 @@ stateDiagram-v2
   `probeAll` вызывает `Probe` типа **только на его скоростях** (`Speeds()`).
   Порядок скоростей: сначала **19200** (Growatt, AntBMS, EnBMS, SCHNEIDER-ELECTRIC), затем
   **9600** (PACE-RS485(AB), Growatt, EnBMS, PACE-PYLON, PACE-RS232,
-  PACE-MODBUS, VOLTRONIC, WOW). Legacy 19200 идут до новых PACE-проб на 9600, иначе
+  PACE-MODBUS, VOLTRONIC). Legacy 19200 идут до новых PACE-проб на 9600, иначе
   последние «мусорят» в Ant/EnBMS неверной скоростью. `EnBMS` пробуется
   и на 9600; перед тем как объявить Found, она проверяет PYLON-маркер
   (`0x60` на `0x12`) и уступает порт PACE-PYLON. Перед каждой **активной**
@@ -461,7 +461,7 @@ stateDiagram-v2
   `bms-ident.json` **нет**.
 - **BASE** формирует probe: серийник BMS (EnBMS — SN, Growatt — Bar Code,
   PACE-RS232/RS485AB/MODBUS — SN, PACE-PYLON — `<SN>[<addr>]`,
-  VOLTRONIC — порт+адрес, WOW — SN/порт, SCHNEIDER-ELECTRIC — ASCII SN),
+  VOLTRONIC — порт+адрес, SCHNEIDER-ELECTRIC — ASCII SN),
   синтетический идентификатор (AntBMS — ёмкость) либо привязка к порту
   (Growatt без SN — `Growatt-<by-path>`).
 - **BASE/ID ≤ 50 байт.** Санитайзер: исключаются `/`, NUL, управляющие символы,
@@ -676,7 +676,7 @@ flowchart LR
    (≤ 200 мс на отсутствующий адрес). Ориентир для молчащего нового порта:
    сначала 19200 — Growatt + AntBMS (пассивное окно) + EnBMS ≈ 5 с;
    затем 9600 — PACE-RS485(AB) + Growatt + EnBMS + PACE-PYLON + PACE-RS232 +
-   PACE-MODBUS + VOLTRONIC + WOW ≈ 2–4 с; SCHNEIDER-ELECTRIC — 19200 после EnBMS.
+   PACE-MODBUS + VOLTRONIC ≈ 2–4 с; SCHNEIDER-ELECTRIC — 19200 после EnBMS.
    EnBMS на 9600 перед Found проверяет PYLON-маркер;
    PYLON 0x42 принимает вариант без design. На heartbeat это не влияет.
 8. **Reload/shutdown**: `waitTimeout` — 20 с (запас на `probeAll` ≈ 5.1 с).

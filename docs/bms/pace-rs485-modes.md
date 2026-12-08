@@ -29,7 +29,7 @@ BMS возвращает записи `код + ASCII-имя` (null-terminated).
 | `03` | `VOLTRONIC` |
 | `04` | `SE` (Schneider Electric) |
 | `0C` | `LUXPOWER_V03` (вне скоупа; см. research) |
-| `0D` | `WOW` |
+| `0D` | `WOW` (reader ведёт как PACE-MODBUS) |
 
 ### 1.1. Как отличить RS485 от CAN
 

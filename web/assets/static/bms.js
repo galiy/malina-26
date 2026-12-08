@@ -114,8 +114,7 @@
         }
       }
     } else if (BMS_TYPE === "PACE-RS232" || BMS_TYPE === "PACE-MODBUS" ||
-               BMS_TYPE === "PACE-RS485(AB)" || BMS_TYPE === "PACE-PYLON" ||
-               BMS_TYPE === "WOW") {
+               BMS_TYPE === "PACE-RS485(AB)" || BMS_TYPE === "PACE-PYLON") {
       // PACE-раскладка: 0..63 ячейки (4 бита), 64..87 температуры,
       // 88..103 Warning, 104..119 Protection, 120..135 Fault.
       var cellTxt2 = ["cell_high_warn", "cell_high_prot", "cell_low_warn", "cell_low_prot"];
