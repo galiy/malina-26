@@ -16,6 +16,8 @@
 
 ## Шаг 1. Скачать и проверить архив
 
+**[Скачать образ](https://yadi.sk/d/BVIvFyOgxLjwVg)** · **[SHA256](https://yadi.sk/i/tFD6d2fExa_q6Q)**
+
 Скачайте архив и файл с контрольной суммой с одной страницы релиза.
 
 **Windows (PowerShell или cmd):**
