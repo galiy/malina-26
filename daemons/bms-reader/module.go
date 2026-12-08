@@ -13,6 +13,10 @@ const (
 	typePaceModbus  uint8 = 5
 	typePaceRS485AB uint8 = 6
 	typePacePYLON   uint8 = 7
+	typeVoltronic   uint8 = 8
+	typeSE          uint8 = 9
+	// 10 зарезервирован под LUXPOWER_V03 (вне текущего скоупа).
+	typeWOW uint8 = 11
 )
 
 // probeKind — результат пробы одного типа (arch §19).
@@ -59,8 +63,10 @@ type bmsType interface {
 }
 
 // bmsTypesOrder — порядок probe (arch §19, ТЗ §3.5).
-// 9600: PYLON → RS485(AB) → RS232 → Growatt → MODBUS.
-// 19200: AntBMS (пассивный) → Growatt → EnBMS.
+// 9600: AB → Growatt → EnBMS → PYLON → RS232 → MODBUS → VOLTRONIC → WOW.
+// 19200: Growatt → AntBMS (пассивный) → EnBMS → SCHNEIDER-ELECTRIC.
+// Новые/редкие протоколы стоят в конце соответствующей скорости: сначала
+// проверяются массовые типы, затем новые.
 // PACE-типы отфильтровываются по Speeds; Ant/EnBMS — по 19200.
 var bmsTypesOrder = []bmsType{
 	// На 9600 AB-probe первым: он должен увидеть мастер-трафик 0x90
@@ -72,4 +78,7 @@ var bmsTypesOrder = []bmsType{
 	pacePYLONBMS{},
 	paceRS232BMS{},
 	paceModbusBMS{},
+	voltronicBMS{},
+	wowBMS{},
+	seBMS{},
 }

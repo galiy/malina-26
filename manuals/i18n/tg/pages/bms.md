@@ -71,3 +71,4 @@
 - [Танзими БМС](bms-settings.md)
 - [Омор: графикҳо](stats-charts.md)
 - [Омор: ҷадвалҳо](stats-tables.md)
+ Агар протоколи BMS ҳолати калидҳоро надиҳад (Growatt/Vektor, VOLTRONIC, SCHNEIDER-ELECTRIC), блоки калидҳо нишон дода намешавад.

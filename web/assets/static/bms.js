@@ -89,8 +89,33 @@
                 "battery_overtemp", "temp_low_warn", "power_overtemp", "ambient_warn",
                 "temp_low_warn", "system_low_voltage"];
       for (var gb = 0; gb < gw.length; gb++) { if (abit(a, gb)) { out.alarms.push(A(gw[gb])); } }
+    } else if (BMS_TYPE === "VOLTRONIC") {
+      // VOLTRONIC: warning 88..95; protection 104..135. Только документированные
+      // биты; reserved/PRES/BoostNRDY/CANID не показываем.
+      var vw = { 88: "battery_overtemp", 89: "overvoltage", 90: "temp_low_warn",
+                 91: "charge_current_warn", 92: "battery_overtemp", 93: "temp_low_warn",
+                 94: "power_overtemp", 95: "undervoltage" };
+      for (var vbi = 88; vbi <= 95; vbi++) {
+        if (abit(a, vbi)) { out.alarms.push(A(vw[vbi]) + " (W" + (vbi - 87) + ")"); }
+      }
+      var vp = { 104: "battery_overtemp", 105: "temp_low_warn", 106: "overvoltage",
+                 107: "charge_current_warn", 108: "overvoltage", 109: "charge_current_warn",
+                 110: "charge_current_warn", 111: "overcurrent", 112: "overcurrent",
+                 113: "ext", 114: "power_overtemp", 115: "undervoltage",
+                 117: "charge_current_warn", 118: "ext", 119: "ext",
+                 120: "battery_overtemp", 121: "temp_low_warn", 122: "overcurrent",
+                 123: "undervoltage", 124: "power_overtemp", 125: "overcurrent",
+                 126: "overcurrent", 127: "charge_current_warn", 128: "ext", 129: "ext",
+                 130: "ext", 131: "short_circuit", 132: "overcurrent", 133: "overvoltage",
+                 134: "battery_overtemp", 135: "system_low_voltage" };
+      for (var vpi in vp) {
+        if (abit(a, parseInt(vpi, 10))) {
+          out.protections.push(A(vp[vpi]) + " (P" + (parseInt(vpi, 10) - 103) + ")");
+        }
+      }
     } else if (BMS_TYPE === "PACE-RS232" || BMS_TYPE === "PACE-MODBUS" ||
-               BMS_TYPE === "PACE-RS485(AB)" || BMS_TYPE === "PACE-PYLON") {
+               BMS_TYPE === "PACE-RS485(AB)" || BMS_TYPE === "PACE-PYLON" ||
+               BMS_TYPE === "WOW") {
       // PACE-раскладка: 0..63 ячейки (4 бита), 64..87 температуры,
       // 88..103 Warning, 104..119 Protection, 120..135 Fault.
       var cellTxt2 = ["cell_high_warn", "cell_high_prot", "cell_low_warn", "cell_low_prot"];
@@ -197,7 +222,10 @@
     var el = document.getElementById("bmsMosWrap"); if (!el) { return; }
     // Growatt/Vektor не отдаёт состояние MOS/балансира — не показываем
     // ложные «ВЫКЛ».
-    if (BMS_TYPE === "Growatt-Vektor") { el.hidden = true; el.innerHTML = ""; return; }
+    if (BMS_TYPE === "Growatt-Vektor" || BMS_TYPE === "SCHNEIDER-ELECTRIC" ||
+        BMS_TYPE === "VOLTRONIC") {
+      el.hidden = true; el.innerHTML = ""; return;
+    }
     el.hidden = false;
     function on(b) { return (d.flags & (1 << b)) ? "on" : ""; }
     var bals = [];

@@ -69,3 +69,4 @@ BMS топилганда ва сўров ёқилганда.
 - [БМС созлаш](bms-settings.md)
 - [Статистика: графиклар](stats-charts.md)
 - [Статистика: жадваллар](stats-tables.md)
+ Агар BMS протоколи калит ҳолатини бермаса (Growatt/Vektor, VOLTRONIC, SCHNEIDER-ELECTRIC), калитлар блоки кўрсатилмайди.

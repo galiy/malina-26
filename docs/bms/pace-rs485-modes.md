@@ -27,8 +27,8 @@ BMS возвращает записи `код + ASCII-имя` (null-terminated).
 | `01` | `PYLON` |
 | `02` | `GROWATT` |
 | `03` | `VOLTRONIC` |
-| `04` | `SE` (SolarEdge) |
-| `0C` | `LUXPOWER_V03` (в заметках `LUXPOWER_W03`) |
+| `04` | `SE` (Schneider Electric) |
+| `0C` | `LUXPOWER_V03` (вне скоупа; см. research) |
 | `0D` | `WOW` |
 
 ### 1.1. Как отличить RS485 от CAN

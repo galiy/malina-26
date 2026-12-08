@@ -82,6 +82,12 @@ func bmsTypeName(code int) string {
 		return "PACE-RS485(AB)"
 	case 7:
 		return "PACE-PYLON"
+	case 8:
+		return "VOLTRONIC"
+	case 9:
+		return "SCHNEIDER-ELECTRIC"
+	case 11:
+		return "WOW"
 	default:
 		return "unknown"
 	}

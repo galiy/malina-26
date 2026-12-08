@@ -30,6 +30,12 @@ func bmsTypeLabel(typeID int, tr map[string]string) string {
 		return pickLabel(tr, "bms.type.pace_rs485ab", "PACE-RS485(AB)")
 	case 7:
 		return pickLabel(tr, "bms.type.pace_pylon", "PACE-PYLON")
+	case 8:
+		return pickLabel(tr, "bms.type.voltronic", "VOLTRONIC")
+	case 9:
+		return pickLabel(tr, "bms.type.se", "SCHNEIDER-ELECTRIC")
+	case 11:
+		return pickLabel(tr, "bms.type.wow", "WOW")
 	default:
 		return "BMS"
 	}
@@ -154,7 +160,7 @@ func buildBmsTile(tr map[string]string, b BmsInfo, tel bmscontract.Telemetry) ma
 	// Флаги по типу (alarm — тип-специфичный, раскладка docs/bms/<TYPE>.md).
 	var cellWarn, cellProt uint32
 	switch b.TypeID {
-	case 2, 4, 5, 6, 7: // EnBMS/PACE: per-cell warn/protect — alarm-биты 0..63
+	case 2, 4, 5, 6, 7, 11: // EnBMS/PACE/WOW: per-cell warn/protect — alarm-биты 0..63
 		// bit0 high-warn, bit1 high-prot, bit2 low-warn, bit3 low-prot).
 		// Семантика — как на странице /bms (см. bms.js decodeAlarms).
 		for i := 0; i < n; i++ {
@@ -182,7 +188,7 @@ func buildBmsTile(tr map[string]string, b BmsInfo, tel bmscontract.Telemetry) ma
 		if alarmAny(&tel, 0, 14) {
 			tile.BmsFault = true
 		}
-	case 4, 5, 6, 7: // PACE: Protection 104..119 + Fault 120..135
+	case 4, 5, 6, 7, 8, 9, 11: // PACE/новые: Protection/Fault 104..135
 		if alarmAny(&tel, 104, 32) {
 			tile.BmsFault = true
 		}
@@ -514,7 +520,7 @@ func (s *Server) handleBmsSettings(w http.ResponseWriter, r *http.Request) {
 	} else if e := r.URL.Query().Get("proxy_err"); e != "" {
 		// Только известные ключи, чтобы страница не показывала мусор.
 		switch e {
-		case "bms.proxy_bad_baud", "bms.proxy_bad_level", "bms.proxy_bad_addr_mode", "bms.proxy_save_err":
+		case "bms.proxy_bad_baud", "bms.proxy_bad_level", "bms.proxy_bad_addr_mode", "bms.proxy_bad_protocol", "bms.proxy_save_err":
 			data["Err"] = s.tr(s.lang(r), e)
 		default:
 			data["Err"] = s.tr(s.lang(r), "bms.proxy_save_err")

@@ -70,3 +70,4 @@
 - [BMS-ის პარამეტრები](bms-settings.md)
 - [სტატისტიკა: გრაფიკები](stats-charts.md)
 - [სტატისტიკა: ცხრილები](stats-tables.md)
+ თუ BMS პროტოკოლი გადამრთველების მდგომარეობას არ გადასცემს (Growatt/Vektor, VOLTRONIC, SCHNEIDER-ELECTRIC), გადამრთველების ბლოკი არ ჩანს.

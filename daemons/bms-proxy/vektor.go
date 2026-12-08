@@ -256,6 +256,10 @@ func warningsFor(at activeTelemetry) uint16 {
 		return growattWarnings(&at.Tel)
 	case 4, 5, 6, 7: // PACE-RS232 / MODBUS / RS485(AB) / PYLON
 		return paceWarnings(&at.Tel)
+	case 8: // VOLTRONIC: отдельная раскладка warning/protection
+		return voltronicWarnings(&at.Tel)
+	case 11: // WOW: карта PACE-MODBUS
+		return paceWarnings(&at.Tel)
 	}
 	return 0
 }
@@ -263,6 +267,27 @@ func warningsFor(at activeTelemetry) uint16 {
 // paceWarnings — PACE-раскладка: ячейки 0..63, Warning 88..103,
 // Protection 104..119. В Growatt warning 0..13 пробрасываем Warning и
 // Protection; перекос ячеек — в биты 0/1.
+
+// voltronicWarnings — warning-биты Vektor из alarm-раскладки VOLTRONIC.
+// Маппятся только документированные alarm/protect-биты; reserved/PRES/
+// BoostNRDY/CANID не поднимают warning.
+func voltronicWarnings(t *bmscontract.Telemetry) uint16 {
+	m := map[int]int{
+		88: 8, 89: 2, 90: 9, 91: 5, 92: 6, 93: 7, 94: 10, 95: 3,
+		104: 8, 105: 9, 106: 2, 107: 5, 108: 2, 109: 5, 110: 5,
+		111: 4, 112: 4, 113: 13, 114: 10, 115: 3, 117: 5, 118: 13, 119: 13,
+		120: 6, 121: 7, 122: 4, 123: 3, 124: 10, 125: 4, 126: 4, 127: 5, 129: 13,
+		130: 13, 131: 4, 132: 4, 133: 2, 134: 6, 135: 13,
+	}
+	var w uint16
+	for src, dst := range m {
+		if alarmBit(t.Alarm, src) {
+			w |= 1 << uint(dst)
+		}
+	}
+	return w & 0x3FFF
+}
+
 func paceWarnings(t *bmscontract.Telemetry) uint16 {
 	var w uint16
 	for i := 0; i < 16; i++ {

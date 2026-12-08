@@ -60,7 +60,9 @@
 - **Идентификатор:** ID = BASE. AntBMS-DSP — серийника нет (BASE по ёмкости);
   EnBMS RS485 — серийник есть (BASE = SN); Growatt-Vektor — SN из Bar Code,
   иначе по порту (by-path); PACE-RS232/RS485(AB)/MODBUS — SN, иначе
-  порт+адрес; PACE-PYLON — `<SN>[<addr>]` (SN мастера), иначе порт+адрес. Суффикса `-NNNNN` и реестра нет;
+  порт+адрес; PACE-PYLON — `<SN>[<addr>]` (SN мастера), иначе порт+адрес;
+  VOLTRONIC — порт+адрес, WOW — SN/порт, SCHNEIDER-ELECTRIC — ASCII SN
+  (SN обязателен для probe). Суффикса `-NNNNN` и реестра нет;
   уникальность BASE не гарантируется (несколько BMS с одинаковым BASE дают один
   ряд в tsdb — принятый риск, `docs/bms-reader-arch.md` §9).
 - **Общий контракт:** бинарный, фиксированной длины, макс. 16 ячеек —
@@ -75,7 +77,9 @@
 | Growatt-Vektor | [`growatt-vektor.md`](growatt-vektor.md) | активный | Modbus RTU (0x15/0x71, Bar Code) | 9600/19200 8N1 |
 | PACE-RS232 | [`pace-rs232.md`](pace-rs232.md) | активный | PACE ASCII (0xC1/C2/42/44) | 9600 8N1 |
 | PACE RS485 modes | [`pace-rs485-modes.md`](pace-rs485-modes.md) | настройка | PbmsTools: PYLON/PACE_MODBUS/GROWATT/… | 9600 8N1 |
-
 | PACE-MODBUS | [`pace-modbus.md`](pace-modbus.md) | активный | Modbus RTU | 9600 8N1 |
 | PACE-RS485(AB) | [`pace-rs485ab.md`](pace-rs485ab.md) | активный | PACE ASCII + мастер 0x90 | 9600 8N1 |
 | PACE-PYLON | [`pace-pylon.md`](pace-pylon.md) | активный | PACE ASCII 0x60/61/62 | 9600 8N1 |
+| VOLTRONIC | [`voltronic.md`](voltronic.md) | активный | Voltronic LIB / Modbus RTU | 9600 8N1 |
+| SCHNEIDER-ELECTRIC | [`se.md`](se.md) | активный | Schneider Electric, input regs | 19200 8N1 |
+| WOW | [`wow.md`](wow.md) | зарегистрирован | WOW_RS485_Modbus_V1.3 (карта PACE); авто-детект неотличим от PACE-MODBUS | 9600 8N1 |

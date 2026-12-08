@@ -28,6 +28,10 @@
 | `pace_rs485ab.go` | PACE-RS485(AB) (typeId 6) |
 | `pace_pylon.go` | PACE-PYLON (typeId 7) |
 | `growatt.go` | тип Growatt-Vektor (Modbus RTU, 0x15×16 + 0x71×16, SN Bar Code) |
+| `voltronic.go` | тип VOLTRONIC (Voltronic LIB, 2-байтовая длина ответа) |
+| `se.go` | тип SCHNEIDER-ELECTRIC (SE, input registers 0x04, 19200) |
+| `wow.go` | тип WOW (PACE-совместимая карта, TypeID 11) |
+| `modbus_ext.go` | общий Modbus-хелпер для новых типов |
 | `orchestrator.go` | пул источников, backoff/баны, рескан, пулеры |
 | `base.go` | нормализация BASE/ID (ID = BASE, без суффикса) |
 | `publish.go` | shm 107 Б + raw (`tscontract`/`stat`) |

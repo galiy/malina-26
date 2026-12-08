@@ -90,6 +90,15 @@ Growatt — Bar Code (`0x0009..0x000C`), иначе привязка к порт
 - **PACE-PYLON (`typeId=7`)** — PACE ASCII 9600, хост 0x12; N батарей
   2..N+1; ID/BASE = `<SN>[<addr>]` (SN мастера), per-slave SN нет.
   Детали — `docs/bms/pace-pylon.md`.
+- **VOLTRONIC (`typeId=8`)** — Voltronic LIB/Modbus 9600; знак тока
+  `(discharge−charge)`; BASE = порт+адрес; алармы 88..95/104..135.
+  Детали — `docs/bms/voltronic.md`.
+- **SCHNEIDER-ELECTRIC (`typeId=9`, режим SE)** — 19200, function 0x04;
+  BASE = ASCII SN (обязателен); 16 ячеек синтезируются по требованию
+  оператора; алармов/ключей нет. Детали — `docs/bms/se.md`.
+- **WOW (`typeId=11`)** — PACE-совместимая карта 0D; TypeID
+  зарегистрирован, но авто-детект неотличим от PACE-MODBUS. Детали —
+  `docs/bms/wow.md`.
 - **PACE (typeId 4/5/6/7)** — общая 152-битная раскладка: 0..63 ячейки
   (4 бита), 64..87 температуры, 88..103 Warning, 104..119 Protection,
   120..135 Fault, 136..151 Status/Balance. MODBUS/PYLON заполняют
@@ -97,7 +106,8 @@ Growatt — Bar Code (`0x0009..0x000C`), иначе привязка к порт
 - **`alarm`** — фиксированный битфилд **19 байт (152 бита)**; раскладка по типу
   (AntBMS: 28 бит — коды MOS + `system log`; EnBMS: 147 бит — ячейки 64, температуры
   32, одиночные warn 4, `Ext_Bit` Byte0..5 = 47; Growatt: 16 бит — warning
-  `0x0022`, биты 0..13, LSB-first). Незначимые биты — `0`. `bms_type` в
+  `0x0022`, биты 0..13, LSB-first). VOLTRONIC: warning 88..95,
+  protection 104..135; SE — без алармов; WOW — PACE. Незначимые биты — `0`. `bms_type` в
   контракт **не входит** (тип — из shm-списка).
 
 ### Канонический `mode` (enum)
@@ -118,7 +128,7 @@ Growatt — Bar Code (`0x0009..0x000C`), иначе привязка к порт
 ### Следствие: реестр типов у потребителя
 
 `alarm` остаётся **тип-специфичным** по раскладке (AntBMS 28 / EnBMS 147 /
-Growatt 16 бит), поэтому
+Growatt 16 / VOLTRONIC 88..135 / SE без алармов / WOW = PACE), поэтому
 потребитель (web/UI, аккумулятор) ведёт **реестр «typeId → раскладка alarm»** (тип — из
 shm-списка). `mode` — канонический, доп. реестра не требует.
 

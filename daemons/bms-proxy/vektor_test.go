@@ -345,3 +345,21 @@ func TestPaceWarnings(t *testing.T) {
 		}
 	}
 }
+
+func TestWarningsVoltronic(t *testing.T) {
+	var tel bmscontract.Telemetry
+	setAlarmBit(&tel, 88)  // charge overtemp -> V8
+	setAlarmBit(&tel, 92)  // discharge overtemp -> V6
+	setAlarmBit(&tel, 120) // discharge overtemp protect -> V6
+	w := warningsFor(activeTelemetry{TypeID: 8, Tel: tel})
+	if w&(1<<8) == 0 || w&(1<<6) == 0 {
+		t.Fatalf("voltronic warnings = %#x", w)
+	}
+	// Служебные биты не должны давать warning.
+	var t2 bmscontract.Telemetry
+	setAlarmBit(&t2, 96)  // reserved (не маппится)
+	setAlarmBit(&t2, 116) // CANID/reserved (не маппится)
+	if w2 := warningsFor(activeTelemetry{TypeID: 8, Tel: t2}); w2 != 0 {
+		t.Fatalf("reserved voltronic bits -> %#x", w2)
+	}
+}

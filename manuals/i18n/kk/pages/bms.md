@@ -69,3 +69,4 @@
 - [БМС баптауы](bms-settings.md)
 - [Статистика: графиктер](stats-charts.md)
 - [Статистика: кестелер](stats-tables.md)
+ Егер BMS протоколы ажыратқыш күйін бермесе (Growatt/Vektor, VOLTRONIC, SCHNEIDER-ELECTRIC), ажыратқыштар блогы көрсетілмейді.
